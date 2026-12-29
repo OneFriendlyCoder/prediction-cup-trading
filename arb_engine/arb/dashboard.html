@@ -1,0 +1,1596 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --surface-2: #f3f2ef;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --axis: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series-1: #2a78d6;
+    --series-2: #eb6834;
+    --series-3: #1baf7a;
+    --gain: #006300;
+    --loss: #d03b3b;
+    --good: #0ca30c;
+    --warning: #fab219;
+    --serious: #ec835a;
+    --critical: #d03b3b;
+    --muted-status: #898781;
+    --focus: #2a78d6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+      --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+      --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+      --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --gain: #0ca30c; --loss: #e66767; --focus: #3987e5;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #232321;
+    --text-primary: #ffffff; --text-secondary: #c3c2b7; --text-muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --series-1: #3987e5; --series-2: #d95926; --series-3: #199e70; --gain: #0ca30c; --loss: #e66767; --focus: #3987e5;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--page); color: var(--text-primary);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-bottom: 18px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--text-secondary); }
+  header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; color: var(--text-muted); }
+  button.theme {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text-secondary);
+    border-radius: 8px; padding: 4px 10px; cursor: pointer; font: inherit;
+  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .grid { display: grid; gap: 12px; }
+  .top { grid-template-columns: minmax(260px, 1.2fr) 3fr; margin-bottom: 12px; }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .counts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 12px; }
+  @media (max-width: 760px) { .top { grid-template-columns: 1fr; } }
+  .label { color: var(--text-secondary); font-size: 12px; }
+  .hint { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+  .hero .value { font-size: 52px; font-weight: 650; line-height: 1.05; margin: 6px 0 4px; }
+  .tile .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  .gain { color: var(--gain); } .loss { color: var(--loss); }
+  sup.dlt { font-size: 0.55em; font-weight: 600; margin-left: 3px; white-space: nowrap; vertical-align: super;
+    animation: dlt-in .4s ease-out; }
+  @keyframes dlt-in { from { transform: translateY(4px); opacity: 0; } }
+  .pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .pill .dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+  .pill .ico { font-size: 12px; width: 14px; text-align: center; }
+  .count .value { font-size: 22px; font-weight: 600; margin-top: 2px; }
+  h2 { font-size: 15px; margin: 0 0 10px; font-weight: 650; }
+  h2 .sub { font-weight: 400; color: var(--text-muted); font-size: 12px; margin-left: 6px; }
+  section { margin-bottom: 12px; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: 260px; }
+  .chart .axis text { fill: var(--text-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .tooltip {
+    position: absolute; pointer-events: none; background: var(--surface); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 2;
+  }
+  .tooltip .t { color: var(--text-muted); }
+  .empty { color: var(--text-muted); padding: 28px 0; text-align: center; }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  th { color: var(--text-secondary); font-weight: 600; font-size: 12px; position: sticky; top: 0; background: var(--surface); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.trade { cursor: pointer; }
+  tr.trade:hover td { background: var(--surface-2); }
+  tr.trade:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .chev { display: inline-block; width: 12px; color: var(--text-muted); transition: transform .15s; }
+  tr.open .chev { transform: rotate(90deg); }
+  tr.legs > td { background: var(--surface-2); padding: 8px 12px 12px 28px; }
+  tr.legs table th { background: var(--surface-2); }
+  .legchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+  .chip b { color: var(--text-primary); font-weight: 600; }
+  .muted { color: var(--text-muted); }
+  .log {
+    font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-secondary);
+    max-height: 280px; overflow: auto; white-space: pre; background: var(--surface-2);
+    border-radius: 8px; padding: 10px;
+  }
+  .defs { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+  .defs b { color: var(--text-secondary); }
+  .err { color: var(--critical); margin: 8px 0; }
+  .tabs { display: inline-flex; gap: 4px; margin-left: 8px; }
+  .tabs button {
+    border: 1px solid var(--border); background: transparent; color: var(--text-secondary);
+    border-radius: 6px; padding: 2px 8px; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  button.act {
+    border: 1px solid var(--critical); color: var(--critical); background: transparent;
+    border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap;
+  }
+  button.act:hover { background: var(--surface-2); }
+  button.primary {
+    border: 0; background: var(--critical); color: #fff; border-radius: 8px; padding: 7px 14px;
+    cursor: pointer; font: inherit; font-weight: 600;
+  }
+  button.primary[disabled] { opacity: .5; cursor: not-allowed; }
+  button.ghost {
+    border: 1px solid var(--border); background: transparent; color: var(--text-secondary);
+    border-radius: 8px; padding: 7px 14px; cursor: pointer; font: inherit;
+  }
+  /* tabs */
+  nav.maintabs { display: flex; gap: 4px; margin: -4px 0 16px; border-bottom: 1px solid var(--border); }
+  nav.maintabs button {
+    border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-weight: 600;
+    padding: 8px 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  nav.maintabs button[aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--series-1); }
+  nav.maintabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  /* market maker */
+  .mm-series-1 { --c: var(--series-1); } .mm-series-2 { --c: var(--series-2); } .mm-series-3 { --c: var(--series-3); }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--text-secondary); font-size: 12px; margin-bottom: 10px; }
+  .legend .sw { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 6px; }
+  .legend .sw.dash { border-top: 2px dashed var(--text-muted); }
+  .multiples { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+  .mmcard h3 { font-size: 14px; margin: 0 0 2px; }
+  .mmcard .meta { color: var(--text-muted); font-size: 12px; margin-bottom: 6px; }
+  .mmchart { position: relative; }
+  .mmchart svg { display: block; width: 100%; }
+  .mmchart .axis text, .mmchart text.axis { fill: var(--text-muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+  .mmchart text.endlabel { fill: var(--text-secondary); font-size: 10px; }
+  .meter { position: relative; width: 120px; height: 8px; background: var(--surface-2); border-radius: 4px; display: inline-block; vertical-align: middle; }
+  .meter .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--axis); }
+  .meter .bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+  .banner { padding: 12px 14px; border-radius: 10px; background: var(--surface-2); color: var(--text-secondary); margin-bottom: 12px; }
+  .banner b { color: var(--text-primary); }
+  dialog {
+    border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text-primary);
+    padding: 20px; width: min(640px, calc(100vw - 32px));
+  }
+  dialog::backdrop { background: rgba(0,0,0,.45); }
+  dialog h3 { margin: 0 0 6px; font-size: 16px; }
+  dialog .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  /* compact tables + pagination (Arbitrage tab) */
+  table.compact { font-size: 12px; }
+  table.compact th, table.compact td { padding: 4px 6px; }
+  table.compact .hint { font-size: 11px; margin-top: 0; }
+  table.compact button.act, table.compact button.trade, table.compact button.ghost { padding: 2px 8px; font-size: 11px; }
+  .legline { color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+  .legline b { color: var(--text-secondary); font-weight: 600; }
+  .pager { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; color: var(--text-muted); font-size: 12px; }
+  .pager button { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 6px;
+    padding: 3px 10px; cursor: pointer; font: inherit; }
+  .pager button[disabled] { opacity: .4; cursor: default; }
+  /* engine status bars */
+  .enginebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; margin-bottom: 10px;
+    border: 1px solid var(--border); border-left: 4px solid var(--c, var(--muted-status)); border-radius: 10px; background: var(--surface); }
+  .enginebar .name { font-weight: 650; }
+  .enginebar .state { font-weight: 600; color: var(--c); }
+  .enginebar .meta { color: var(--text-muted); font-size: 12px; }
+  .enginebar .spacer { flex: 1; }
+  .enginebar code { font-size: 11px; color: var(--text-secondary); background: var(--surface-2); padding: 2px 6px; border-radius: 4px; }
+  .engines-all { margin-bottom: 12px; }
+  /* overview */
+  .status-row { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-bottom: 12px; color: var(--text-secondary); }
+  .ov-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin-bottom: 12px; }
+  button.trade {
+    border: 1px solid var(--series-1); color: var(--series-1); background: transparent;
+    border-radius: 6px; padding: 3px 10px; cursor: pointer; font: inherit; font-size: 12px; white-space: nowrap;
+  }
+  button.trade:hover { background: var(--surface-2); }
+  a { color: var(--series-1); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .flag { background: var(--critical); color: #fff; border-radius: 4px; padding: 1px 6px; font-weight: 700; font-size: 11px; white-space: nowrap; }
+  .alert { border: 1px solid var(--critical); border-left: 4px solid var(--critical); border-radius: 10px; padding: 10px 14px;
+    margin-bottom: 12px; background: var(--surface); }
+  .alert .row { margin: 4px 0; }
+  .tag { font-size: 11px; border-radius: 4px; padding: 1px 6px; background: var(--surface-2); color: var(--text-secondary); white-space: nowrap; }
+  .form { display: grid; grid-template-columns: auto 1fr; gap: 10px 14px; align-items: center; margin-top: 12px; }
+  .form input[type=number] {
+    font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--surface-2); color: var(--text-primary); width: 120px;
+  }
+  .form label { color: var(--text-secondary); }
+  .seg { display: inline-flex; gap: 4px; }
+  .seg button { border: 1px solid var(--border); background: transparent; color: var(--text-secondary);
+    border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; }
+  .seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; border-color: var(--series-1); }
+  .preview { margin-top: 14px; background: var(--surface-2); border-radius: 8px; padding: 10px 12px; }
+  .preview table td { border-bottom: 0; padding: 3px 8px; }
+  .tabs button[aria-pressed="true"] { background: var(--surface-2); color: var(--text-primary); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Predictions Cup Trading</h1>
+    <span class="sub" id="tour">…</span>
+    <span id="engine" class="pill"></span>
+    <div class="right">
+      <span id="updated">loading…</span>
+      <button class="theme" id="theme" type="button" aria-label="Toggle light or dark theme">Theme</button>
+    </div>
+  </header>
+  <div id="error" class="err" role="alert"></div>
+
+  <nav class="maintabs" role="tablist" aria-label="Strategies">
+    <button type="button" role="tab" id="tabbtn-overview" aria-controls="tab-overview" aria-selected="true" data-tab="overview">Overview</button>
+    <button type="button" role="tab" id="tabbtn-arb" aria-controls="tab-arb" aria-selected="false" data-tab="arb">Arbitrage</button>
+    <button type="button" role="tab" id="tabbtn-mm" aria-controls="tab-mm" aria-selected="false" data-tab="mm">Market maker</button>
+    <button type="button" role="tab" id="tabbtn-vb" aria-controls="tab-vb" aria-selected="false" data-tab="vb">Value bets</button>
+    <button type="button" role="tab" id="tabbtn-nb" aria-controls="tab-nb" aria-selected="false" data-tab="nb">News</button>
+  </nav>
+
+  <div id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview">
+    <div class="engines-all">
+      <div class="enginebar" data-engine="arb">Loading…</div>
+      <div class="enginebar" data-engine="vb"></div>
+      <div class="enginebar" data-engine="nb"></div>
+      <div class="enginebar" data-engine="mm"></div>
+    </div>
+    <div class="status-row" id="ov-status" hidden>Loading…</div>
+    <div class="grid ov-kpis" id="ov-kpis"></div>
+    <section class="card">
+      <h2>P&amp;L by strategy <span class="sub">both valued at the site's prices; they add up to the account</span></h2>
+      <div class="tablewrap"><table id="ov-strats"></table></div>
+    </section>
+    <section class="card">
+      <h2>Directional positions <span class="sub">shares not hedged by a complete arbitrage set: these win or lose with the race</span></h2>
+      <div class="tablewrap"><table id="ov-dir"></table></div>
+      <div class="hint" style="margin-top:8px">“Square off now” walks the live bids for your side (YES: YES bids; NO: 1 − YES asks) and sells into them.
+        Hedged arbitrage sets are never touched: you can only sell directional shares here.</div>
+    </section>
+    <section class="card">
+      <h2>Open orders <span class="sub">every resting order on the account (arb engine, market maker, dashboard)</span></h2>
+      <div class="tablewrap"><table id="ov-orders"></table></div>
+    </section>
+  </div>
+
+  <div id="tab-arb" role="tabpanel" aria-labelledby="tabbtn-arb" hidden>
+  <div class="enginebar" data-engine="arb">Loading…</div>
+  <div class="grid top">
+    <div class="card hero">
+      <div class="label">Locked P&amp;L</div>
+      <div class="value" id="locked">–</div>
+      <div class="hint">Guaranteed at settlement (Nov 4), whoever wins.<br>Realized + guaranteed payout − cost of open sets.</div>
+    </div>
+    <div class="grid kpis" id="kpis"></div>
+  </div>
+
+  <section class="card">
+    <h2>Free up capital: unwind arbitrage sets
+      <span class="sub">a set = one NO on every party; it pays (legs − 1) at settlement. Unwinding sells one NO on every leg at the bids.</span></h2>
+    <div class="grid ov-kpis" id="uw-kpis" style="margin-bottom:10px"></div>
+    <div class="tablewrap"><table id="uw-table" class="compact"></table></div>
+    <div class="pager" id="uw-table-pager"></div>
+    <div class="hint" style="margin-top:8px">Set bid = Σ NO bids (top of book) · gap = cost − set bid (how far bids must rise to sell at break-even) ·
+      “if sold now” uses top-of-book only; the Unwind dialog walks full depth. Races you unwind are never re-bought by the arb engine.</div>
+  </section>
+
+  <div class="grid counts" id="counts"></div>
+
+  <section class="card">
+    <h2>Cumulative locked P&amp;L <span class="sub">one point per arb attempt with a result, from the engine ledger</span></h2>
+    <div class="chart" id="chart"><div class="tooltip" id="tip"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Arb trades
+      <span class="sub">click a row to see the orders that make it up</span>
+      <span class="tabs" role="group" aria-label="Filter trades">
+        <button type="button" data-filter="all" aria-pressed="true">All</button>
+        <button type="button" data-filter="traded" aria-pressed="false">With fills</button>
+        <button type="button" data-filter="issues" aria-pressed="false">Repairs &amp; issues</button>
+      </span>
+    </h2>
+    <div class="tablewrap"><table id="trades" class="compact"></table></div>
+    <div class="pager" id="trades-pager"></div>
+  </section>
+
+  <section class="card">
+    <h2>Open positions by race <span class="sub">each race should hold an equal number of NO shares on every party</span></h2>
+    <div class="tablewrap"><table id="positions" class="compact"></table></div>
+    <div class="pager" id="positions-pager"></div>
+  </section>
+
+  <div class="grid" style="grid-template-columns: 2fr 1fr;">
+    <section class="card">
+      <h2>Engine log <span class="sub">last 30 lines, network retries hidden</span></h2>
+      <div class="log" id="log"></div>
+    </section>
+    <section class="card defs" id="defs"></section>
+  </div>
+  </div>
+
+  <div id="tab-mm" role="tabpanel" aria-labelledby="tabbtn-mm" hidden>
+    <div class="enginebar" data-engine="mm">Loading…</div>
+    <div id="mm-banner" class="banner">Loading market maker state…</div>
+    <div class="grid kpis" id="mm-kpis" style="margin-bottom:12px"></div>
+    <section class="card">
+      <h2>Quoted markets <span class="sub">book, fair value, our quotes and inventory per leg</span></h2>
+      <div class="tablewrap"><table id="mm-legs"></table></div>
+    </section>
+    <section class="card">
+      <h2>Prices, quotes and inventory <span class="sub">last 30 min, one point every 10 s; hover for values</span></h2>
+      <div class="legend" aria-hidden="true">
+        <span class="mm-series-1"><span class="sw"></span>Fair value</span>
+        <span class="mm-series-3"><span class="sw"></span>Our bid</span>
+        <span class="mm-series-2"><span class="sw"></span>Our ask</span>
+        <span><span class="sw dash"></span>Market best bid / ask</span>
+      </div>
+      <div class="multiples" id="mm-charts"></div>
+    </section>
+    <div class="grid" style="grid-template-columns: 3fr 2fr;">
+      <section class="card">
+        <h2>Recent fills <span class="sub">markout = price move in our favour 30 s / 60 s later (negative = picked off)</span></h2>
+        <div class="tablewrap"><table id="mm-fills"></table></div>
+      </section>
+      <section class="card">
+        <h2>Events</h2>
+        <div class="log" id="mm-events"></div>
+      </section>
+    </div>
+  </div>
+
+  <div id="tab-vb" role="tabpanel" aria-labelledby="tabbtn-vb" hidden>
+    <div class="enginebar" data-engine="vb">Loading…</div>
+    <div id="vb-banner" class="banner">Loading value-bet state…</div>
+    <div class="grid ov-kpis" id="vb-kpis"></div>
+    <section class="card">
+      <h2>Positions <span class="sub">prices are for the side you hold (NO bid = 1 − YES ask); fair = Kalshi probability for that side</span></h2>
+      <div class="tablewrap"><table id="vb-pos"></table></div>
+      <div id="vb-blocked" class="hint" style="margin-top:8px"></div>
+    </section>
+    <section class="card">
+      <h2>Trades
+        <span class="sub">every value-bet order; “now” columns use the live book and Kalshi</span>
+        <span class="tabs" role="group" aria-label="Filter value-bet trades" id="vb-filter">
+          <button type="button" data-vbf="all" aria-pressed="true">All</button>
+          <button type="button" data-vbf="buy" aria-pressed="false">Buys</button>
+          <button type="button" data-vbf="sell" aria-pressed="false">Sells</button>
+        </span>
+        <span class="sub" id="vb-market-filter"></span>
+      </h2>
+      <div class="tablewrap"><table id="vb-trades"></table></div>
+    </section>
+    <section class="card">
+      <h2>Edges right now <span class="sub">our price vs Kalshi's de-vigged probability; a bet needs edge ≥ need</span></h2>
+      <div class="tablewrap"><table id="vb-edges"></table></div>
+    </section>
+    <section class="card">
+      <h2>Events</h2>
+      <div class="log" id="vb-events"></div>
+    </section>
+  </div>
+
+  <div id="tab-nb" role="tabpanel" aria-labelledby="tabbtn-nb" hidden>
+    <div class="enginebar" data-engine="nb">Loading…</div>
+    <div id="nb-alerts"></div>
+    <div class="grid ov-kpis" id="nb-kpis"></div>
+    <section class="card">
+      <h2>Positions <span class="sub">news: target / −5 pt stop / 20 min stable / 4 h · fade: 60% retrace / −4 pt stop / 30 min stable / 2 h</span></h2>
+      <div class="tablewrap"><table id="nb-pos" class="compact"></table></div>
+    </section>
+    <section class="card">
+      <h2>Spikes <span class="sub">sharp moves (≥ 6 pt in 10 min): confirmed by real trading and calm before, no news behind them → fade (bet on reversal)</span></h2>
+      <div class="tablewrap"><table id="nb-spikes" class="compact"></table></div>
+      <div class="pager" id="nb-spikes-pager"></div>
+    </section>
+    <section class="card">
+      <h2>Stories analysed <span class="sub">the model's verdict on every story that matched a race; ⚑ = moves a market ≥ 10 points</span></h2>
+      <div class="tablewrap"><table id="nb-stories" class="compact"></table></div>
+      <div class="pager" id="nb-stories-pager"></div>
+    </section>
+    <div class="grid" style="grid-template-columns: 3fr 2fr;">
+      <section class="card">
+        <h2>Feed <span class="sub">every story seen, including skipped ones</span></h2>
+        <div class="tablewrap"><table id="nb-feed" class="compact"></table></div>
+        <div class="pager" id="nb-feed-pager"></div>
+      </section>
+      <section class="card">
+        <h2>Orders</h2>
+        <div class="tablewrap"><table id="nb-orders" class="compact"></table></div>
+        <h2 style="margin-top:12px">Events</h2>
+        <div class="log" id="nb-events"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<dialog id="sq" aria-labelledby="sq-title">
+  <h3 id="sq-title">Square off</h3>
+  <div id="sq-body" class="hint">Loading preview…</div>
+  <div class="actions">
+    <button type="button" class="ghost" id="sq-cancel">Close</button>
+    <button type="button" class="primary" id="sq-go" disabled>Sell at market</button>
+  </div>
+</dialog>
+
+<dialog id="uw" aria-labelledby="uw-title" style="width:min(820px, calc(100vw - 32px))">
+  <h3 id="uw-title">Unwind</h3>
+  <div id="uw-sub" class="hint"></div>
+  <div class="form">
+    <label for="uw-sets">Sets to sell</label>
+    <div><input type="number" id="uw-sets" min="1" step="1"> <span class="muted" id="uw-max"></span></div>
+    <span class="label">How</span>
+    <div class="seg" role="group" aria-label="Unwind mode">
+      <button type="button" data-uwmode="now" aria-pressed="true">Sell now at best bids</button>
+      <button type="button" data-uwmode="limit" aria-pressed="false">Sell now, set price ≥ X</button>
+      <button type="button" data-uwmode="watch" aria-pressed="false">Wait: sell when set price ≥ X</button>
+    </div>
+    <label for="uw-target" class="uwlim">X = set price</label>
+    <div class="uwlim"><input type="number" id="uw-target" step="0.001" min="0" max="10">
+      <span class="muted" id="uw-target-hint"></span></div>
+  </div>
+  <div class="preview" id="uw-preview">…</div>
+  <div class="actions">
+    <button type="button" class="ghost" id="uw-close">Close</button>
+    <button type="button" class="ghost" id="uw-refresh">Refresh prices</button>
+    <button type="button" class="primary" id="uw-go" disabled>Sell</button>
+  </div>
+</dialog>
+
+<dialog id="tr" aria-labelledby="tr-title">
+  <h3 id="tr-title">Trade</h3>
+  <div id="tr-sub" class="hint"></div>
+  <div class="form">
+    <label for="tr-qty">Shares to sell</label>
+    <div><input type="number" id="tr-qty" min="1" step="1"> <span class="muted" id="tr-max"></span></div>
+    <span class="label">Price</span>
+    <div class="seg" role="group" aria-label="Price mode">
+      <button type="button" data-mode="best" aria-pressed="true">Best available now</button>
+      <button type="button" data-mode="limit" aria-pressed="false">My limit price</button>
+    </div>
+    <label for="tr-limit" class="lim">Limit price</label>
+    <div class="lim"><input type="number" id="tr-limit" min="0.005" max="0.995" step="0.005">
+      <span class="muted">per share, in this side's terms (0.005 steps)</span></div>
+    <span class="lim label">If not all fills now</span>
+    <div class="lim seg" role="group" aria-label="Remainder">
+      <button type="button" data-rest="now" aria-pressed="true">Cancel the rest</button>
+      <button type="button" data-rest="rest" aria-pressed="false">Leave it resting at my limit</button>
+    </div>
+  </div>
+  <label id="tr-block-wrap" class="hint" style="display:flex;gap:8px;align-items:center;margin-top:12px">
+    <input type="checkbox" id="tr-block" checked> Stop the value bettor buying this market again (undo from the Value bets tab)
+  </label>
+  <div class="preview" id="tr-preview">…</div>
+  <div class="actions">
+    <button type="button" class="ghost" id="tr-close">Close</button>
+    <button type="button" class="ghost" id="tr-refresh">Refresh prices</button>
+    <button type="button" class="primary" id="tr-go" disabled>Sell</button>
+  </div>
+</dialog>
+
+<script>
+const TOKEN = "__DASHBOARD_TOKEN__";
+const STATUS = {
+  filled:           { ico: "✓", label: "Filled",               color: "var(--good)" },
+  repaired:         { ico: "↻", label: "Repaired",             color: "var(--warning)" },
+  nothing_filled:   { ico: "○", label: "Missed · no exposure", color: "var(--muted-status)" },
+  unbalanced:       { ico: "✕", label: "Unbalanced",           color: "var(--critical)" },
+  unknown:          { ico: "?", label: "Unknown",              color: "var(--critical)" },
+  rejected:         { ico: "–", label: "Rejected",             color: "var(--muted-status)" },
+  flattened_manual: { ico: "⤺", label: "Flattened (manual)",   color: "var(--serious)" },
+  unwound:          { ico: "⇄", label: "Unwound (sold sets)",  color: "var(--good)" },
+};
+const PHASE = { entry: "Entry (both legs)", entry_first: "Entry · leg 1", entry_rest: "Entry · leg 2",
+                repair_complete: "Repair · complete", repair_unwind: "Repair · unwind", unwind: "Unwind · sell sets" };
+const expanded = new Set();
+let filter = "all", last = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = (v, d = 2) => v == null ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + num(Math.abs(v), d);
+const pnlClass = (v) => v == null || Math.abs(v) < 1e-9 ? "" : v > 0 ? "gain" : "loss";
+const pnl = (v, d = 2) => `<span class="${pnlClass(v)}">${signed(v, d)}</span>`;
+// Live P&L: remembers each figure (by key) and, when it changes, shows the move as a superscript
+// (▲ green / ▼ red) that fades out over DELTA_SHOW_MS.
+const PNL_MEM = {}, DELTA_SHOW_MS = 60000;
+function pk(key, v, d = 2) {
+  const base = pnl(v, d);
+  if (v == null || !key || !isFinite(v)) return base;
+  const now = Date.now(), m = PNL_MEM[key];
+  if (!m) { PNL_MEM[key] = { v, delta: 0, at: 0 }; return base; }
+  if (Math.abs(v - m.v) >= 0.5 * Math.pow(10, -d)) { m.delta = v - m.v; m.at = now; m.v = v; }
+  const age = now - m.at;
+  if (!m.delta || age >= DELTA_SHOW_MS) return base;
+  const up = m.delta > 0;
+  return base + `<sup class="dlt ${up ? "gain" : "loss"}" style="opacity:${(1 - 0.5 * age / DELTA_SHOW_MS).toFixed(2)}"
+    title="Changed ${signed(m.delta, d)} at ${new Date(m.at).toLocaleTimeString()}">${up ? "▲" : "▼"}${signed(m.delta, d)}</sup>`;
+}
+const time = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const dateTime = (ts) => new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const pill = (status) => {
+  const s = STATUS[status] || { ico: "·", label: status, color: "var(--muted-status)" };
+  return `<span class="pill"><span class="ico" style="color:${s.color}" aria-hidden="true">${s.ico}</span>${esc(s.label)}</span>`;
+};
+
+function tile(label, valueHtml, hint) {
+  return `<div class="card tile"><div class="label">${label}</div><div class="value">${valueHtml}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>`;
+}
+
+function render(d) {
+  last = d;
+  const a = d.account;
+  $("tour").textContent = `${d.tournament.name} · ${d.tournament.currency}`;
+  const e = d.engine;
+  $("engine").innerHTML = e.running
+    ? (e.kill_file ? `<span class="dot" style="background:var(--warning)"></span>Arb engine <b>paused</b>`
+       : `<span class="dot" style="background:var(--good)"></span>Arb engine running`)
+    : `<span class="dot" style="background:var(--critical)"></span><b>Arb engine stopped</b>`;
+  $("updated").textContent = `updated ${time(d.generated_at)}`;
+  $("locked").innerHTML = pk("arb.locked", a.locked);
+
+  $("kpis").innerHTML = [
+    tile("Realized P&amp;L", pk("arb.real", a.realized),
+      `Arb engine's own sells vs cost: unwinds ${signed(a.realized_parts.unwinds)}, square-offs ${signed(a.realized_parts.square_offs)}, repairs ${signed(a.realized_parts.repair_unwinds)}`),
+    tile("Unrealized P&amp;L (mark)", pk("arb.unreal", a.unrealized), "Arbitrage positions; fades at settlement"),
+    tile("Allocation difference", pk("arb.alloc", a.allocation),
+      "Shared markets: the site books sales oldest-shares-first across strategies. Not a trading result; the account total is unaffected"),
+    tile("Guaranteed payout", num(a.guaranteed), "Complete sets × (legs − 1)"),
+    tile("Capital in open sets", num(a.cost_basis), "Arbitrage cost basis, returned at settlement"),
+    tile("Cash", num(a.cash), `Account value ${num(a.account_value)}`),
+    tile("Open orders", String(a.open_orders), a.open_orders ? "Should be 0 between trades" : "None resting"),
+  ].join("");
+
+  const c = d.counts;
+  const countTiles = ["filled", "repaired", "nothing_filled", "unbalanced", "flattened_manual", "unwound", "unknown"]
+    .filter((k) => k !== "unknown" || c[k])
+    .map((k) => `<div class="card count"><div class="label">${pill(k)}</div><div class="value">${c[k] || 0}</div></div>`);
+  $("counts").innerHTML = countTiles.join("");
+
+  renderChart(d.cumulative);
+  renderTrades(d.trades);
+  renderPositions(d.positions);
+  $("log").textContent = e.log.join("\n") || "(no log yet)";
+  $("log").scrollTop = $("log").scrollHeight;
+  const cfg = d.config, r = d.reconciliation;
+  const recon = `<h2>Account reconciliation</h2>
+    One account, three strategies (all valued at the site's prices):<br>
+    <b>Site P&amp;L ${pnl(r.site_pnl)}</b> = Arbitrage ${pnl(r.arb_at_site_prices)} + Value bets ${pnl(r.vb_at_site_prices)} + Market maker ${pnl(r.mm_at_site_prices)}<br>
+    Arbitrage ${pnl(r.arb_at_site_prices)} = realized ${pnl(a.realized)} + unrealized ${pnl(a.unrealized)} + allocation difference ${pnl(a.allocation)}
+    <span class="muted">(${r.mm_positions} MM position${r.mm_positions === 1 ? "" : "s"})</span><br>
+    ${r.mm_available ? `Market maker at mid prices (its own tab): ${pnl(r.mm_at_mid)}; books rebuilt from exchange fills ${r.mm_rebuilt_at ? time(r.mm_rebuilt_at) : "–"}.`
+      : "No market-maker state found: everything is counted as arbitrage."}<br><br>`;
+  $("defs").innerHTML = recon + `<h2>How to read this</h2>
+    <b>Locked</b> is the arb's true result: realized + guaranteed payout − cost of open sets. It only changes when a trade happens.<br>
+    <b>Unrealized</b> values each leg alone at the latest price, so a perfectly hedged set can look red until it settles.<br>
+    <b>Realized</b> = the arb engine's own sells against what they cost (unwinds, square-offs, repair sells), from its ledger.<br>
+    <b>Allocation difference</b> ${pnl(a.allocation)} = what the site's books give the arb engine (cash + cost of open positions − ${num(a.initial, 0)} − the other strategies) minus that realized figure. It appears when strategies share a market, because the site books every sale against the oldest shares first, whoever bought them. It moves P&amp;L between strategies, never in or out of the account.<br>
+    <b>Ledger P&amp;L</b> (chart) ${pnl(a.ledger_pnl)} vs locked ${pnl(a.locked)}: differences are trades missing from the ledger (e.g. a restart mid-trade).<br><br>
+    <b>Engine settings</b>: min edge ${cfg.min_edge}, max ${cfg.max_sets} sets, ${(cfg.max_fraction * 100).toFixed(0)}% of cash per trade, repair loss cap ${(cfg.repair_loss_cap_trade * 100).toFixed(0)}% of trade cost.`;
+}
+
+function niceTicks(lo, hi, count = 4) {
+  if (lo === hi) { lo -= 0.5; hi += 0.5; }
+  const raw = (hi - lo) / count, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+  const start = Math.floor(lo / step) * step, ticks = [];
+  for (let v = start; v <= hi + step * 0.5; v += step) ticks.push(+v.toFixed(10));
+  return ticks;
+}
+
+function renderChart(points) {
+  const box = $("chart"), tip = $("tip");
+  box.querySelector("svg")?.remove();
+  box.querySelector(".empty")?.remove();
+  if (!points.length) { box.insertAdjacentHTML("beforeend", `<div class="empty">No completed arb trades yet.</div>`); return; }
+  const W = Math.max(320, box.clientWidth), H = 260, m = { t: 14, r: 16, b: 26, l: 52 };
+  const series = [{ ts: points[0].ts - 60, cum: 0, start: true }, ...points];
+  const t0 = series[0].ts, t1 = series[series.length - 1].ts || t0 + 1;
+  const ys = series.map((p) => p.cum), ticks = niceTicks(Math.min(0, ...ys), Math.max(0, ...ys));
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const X = (t) => m.l + (W - m.l - m.r) * ((t - t0) / Math.max(1, t1 - t0));
+  const Y = (v) => m.t + (H - m.t - m.b) * (1 - (v - y0) / (y1 - y0));
+  const path = series.map((p, i) => `${i ? "L" : "M"}${X(p.ts).toFixed(1)},${Y(p.cum).toFixed(1)}`).join("");
+  const xt = [t0, t0 + (t1 - t0) / 2, t1];
+  const svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cumulative locked P&L over time, now ${signed(points[points.length - 1].cum)}">
+    <g class="axis">
+      ${ticks.map((v) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? "var(--axis)" : "var(--grid)"}" stroke-width="1"/>
+        <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${signed(v)}</text>`).join("")}
+      ${xt.map((t, i) => `<text x="${X(t)}" y="${H - 6}" text-anchor="${["start", "middle", "end"][i]}">${time(t)}</text>`).join("")}
+    </g>
+    <path d="${path}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${points.map((p) => `<circle cx="${X(p.ts)}" cy="${Y(p.cum)}" r="4" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2"/>`).join("")}
+    <line id="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--axis)" stroke-width="1" visibility="hidden"/>
+    <circle id="xd" r="6" fill="var(--series-1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+    <rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="transparent" id="hit"/>
+  </svg>`;
+  box.insertAdjacentHTML("afterbegin", svg);
+  const hit = box.querySelector("#hit"), xh = box.querySelector("#xh"), xd = box.querySelector("#xd");
+  const show = (evt) => {
+    const rect = box.querySelector("svg").getBoundingClientRect();
+    const px = (evt.clientX - rect.left) * (W / rect.width);
+    let best = points[0];
+    for (const p of points) if (Math.abs(X(p.ts) - px) < Math.abs(X(best.ts) - px)) best = p;
+    const cx = X(best.ts), cy = Y(best.cum);
+    xh.setAttribute("x1", cx); xh.setAttribute("x2", cx); xh.setAttribute("visibility", "visible");
+    xd.setAttribute("cx", cx); xd.setAttribute("cy", cy); xd.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="t">${dateTime(best.ts)}</div><div><b>${esc(best.race)}</b></div>
+      <div>${pill(best.status)}</div><div>Trade ${pnl(best.pnl)} · Cumulative <b>${signed(best.cum)}</b></div>`;
+    tip.style.display = "block";
+    const left = (cx / W) * rect.width, top = (cy / H) * rect.height;
+    tip.style.left = Math.min(rect.width - tip.offsetWidth - 4, Math.max(4, left + 12)) + "px";
+    tip.style.top = Math.max(4, top - tip.offsetHeight - 10) + "px";
+  };
+  hit.addEventListener("mousemove", show);
+  hit.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); xd.setAttribute("visibility", "hidden"); });
+}
+
+function renderTrades(trades) {
+  const rows = trades.filter((t) => filter === "all"
+    || (filter === "traded" && t.status !== "nothing_filled" && t.status !== "rejected")
+    || (filter === "issues" && !["filled", "nothing_filled"].includes(t.status)));
+  const head = `<thead><tr><th></th><th>Time</th><th>Race</th><th>Result</th><th class="num">Sets</th>
+    <th class="num">Cost</th><th class="num">Locked P&amp;L</th><th class="num">Planned</th><th class="num">Book had</th></tr></thead>`;
+  if (!rows.length) { pageSlice("trades", []); $("trades").innerHTML = head + `<tbody><tr><td colspan="9" class="empty">No trades for this filter.</td></tr></tbody>`; return; }
+  const body = pageSlice("trades", rows).rows.map((t) => {
+    const open = expanded.has(t.id);
+    const main = `<tr class="trade${open ? " open" : ""}" data-id="${t.id}" tabindex="0" aria-expanded="${open}">
+      <td><span class="chev" aria-hidden="true">▸</span></td>
+      <td title="${esc(dateTime(t.ts))}">${time(t.ts)}</td>
+      <td>${esc(t.race)}</td><td>${pill(t.status)}</td>
+      <td class="num">${t.sets ?? 0}</td><td class="num">${num(t.cost)}</td>
+      <td class="num">${pnl(t.pnl)}</td>
+      <td class="num muted">${t.planned_sets ?? "–"} @ ${signed(t.planned_profit)}</td>
+      <td class="num muted">${t.available_sets ?? "–"} @ ${signed(t.available_profit)}</td></tr>`;
+    if (!open) return main;
+    const legs = t.orders.length ? t.orders.map((o) => `<tr>
+        <td>${esc(PHASE[o.phase] || o.phase)}</td><td>${esc(o.party)}</td>
+        <td>${o.action.toUpperCase()} ${o.side.toUpperCase()}</td>
+        <td class="num">${o.qty}</td><td class="num">${num(o.limit, 3)}</td>
+        <td class="num">${o.filled}${o.filled < o.qty ? ` <span class="muted">of ${o.qty}</span>` : ""}</td>
+        <td class="num">${o.avg_price == null ? "–" : num(o.avg_price, 3)}</td>
+        <td class="num">${o.filled && o.avg_price != null ? (o.action === "sell" ? "−" : "") + num(o.filled * o.avg_price) : "–"}</td>
+        <td class="muted">${o.rested ? "rested → cancelled" : "immediate"}</td>
+        <td class="num muted">${o.order_id ?? "–"}</td></tr>`).join("")
+      : `<tr><td colspan="10" class="muted">No orders recorded for this attempt.</td></tr>`;
+    return main + `<tr class="legs"><td colspan="9">
+      <table><thead><tr><th>Step</th><th>Party market</th><th>Order</th><th class="num">Qty</th><th class="num">Limit</th>
+      <th class="num">Filled</th><th class="num">Avg price</th><th class="num">Cash</th><th>Fill</th><th class="num">Order id</th></tr></thead>
+      <tbody>${legs}</tbody></table>
+      ${t.detail ? `<div class="hint" style="margin-top:6px">${esc(t.detail)}</div>` : ""}</td></tr>`;
+  }).join("");
+  $("trades").innerHTML = head + `<tbody>${body}</tbody>`;
+}
+
+function renderPositions(positions) {
+  const head = `<thead><tr><th>Race</th><th>Legs (NO shares @ avg cost)</th><th class="num">Sets</th><th class="num">Cost</th>
+    <th class="num">Mark</th><th class="num">Unrealized</th><th class="num">Guaranteed</th><th class="num">Locked</th><th>Hedge</th><th></th></tr></thead>`;
+  if (!positions.length) { $("positions").innerHTML = head + `<tbody><tr><td colspan="10" class="empty">No open positions.</td></tr></tbody>`; return; }
+  const tot = positions.reduce((s, p) => ({ cost: s.cost + p.cost, mark: s.mark + p.mark, u: s.u + p.unrealized, g: s.g + p.guaranteed, l: s.l + p.locked }), { cost: 0, mark: 0, u: 0, g: 0, l: 0 });
+  const body = pageSlice("positions", positions).rows.map((p) => `<tr>
+      <td>${esc(p.race)}</td>
+      <td class="legline">${p.legs.map((l) => `${esc(String(l.party).replace(/ Party$/, ""))} <b>${l.qty < 0 ? Math.abs(l.qty) + " NO" : l.qty + " YES"}</b>@${num(l.avg_cost, 3)}`).join(" · ")}
+        ${p.legs.length < p.n_legs ? ` · ${p.n_legs - p.legs.length} leg(s): <b>none</b>` : ""}</td>
+      <td class="num">${p.sets}</td><td class="num">${num(p.cost)}</td><td class="num">${num(p.mark)}</td>
+      <td class="num">${pk("arbpos.u." + p.group_id, p.unrealized)}</td><td class="num">${num(p.guaranteed)}</td><td class="num">${pk("arbpos.l." + p.group_id, p.locked)}</td>
+      <td>${p.balanced ? pill("filled").replace("Filled", "Balanced") : pill("unbalanced").replace("Unbalanced", "Unbalanced: directional")}</td>
+      <td>${p.balanced ? "" : `<button type="button" class="act" data-sq="${esc(p.group_id)}" data-race="${esc(p.race)}">Square off</button>`}</td></tr>`).join("");
+  const foot = `<tfoot><tr><td><b>Total</b></td><td></td><td></td><td class="num"><b>${num(tot.cost)}</b></td><td class="num"><b>${num(tot.mark)}</b></td>
+    <td class="num"><b>${pk("arbpos.tu", tot.u)}</b></td><td class="num"><b>${num(tot.g)}</b></td><td class="num"><b>${pk("arbpos.tl", tot.l)}</b></td><td></td><td></td></tr></tfoot>`;
+  const a = last.account;
+  const recon = `<tr><td colspan="10" class="hint">Locked on open sets ${pnl(tot.l)} + realized ${pnl(a.realized)} + allocation difference ${pnl(a.allocation)} = <b>${pnl(a.locked)}</b> total locked P&amp;L</td></tr>`;
+  $("positions").innerHTML = head + `<tbody>${body}</tbody>` + foot.replace("</tfoot>", recon + "</tfoot>");
+}
+
+$("trades").addEventListener("click", (evt) => {
+  const row = evt.target.closest("tr.trade"); if (!row) return;
+  const id = Number(row.dataset.id); expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+  renderTrades(last.trades);
+});
+$("trades").addEventListener("keydown", (evt) => {
+  if ((evt.key === "Enter" || evt.key === " ") && evt.target.matches("tr.trade")) { evt.preventDefault(); evt.target.click(); }
+});
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => {
+  filter = b.dataset.filter; pages.trades = 0;
+  document.querySelectorAll(".tabs button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  if (last) renderTrades(last.trades);
+}));
+$("theme").addEventListener("click", () => {
+  const root = document.documentElement;
+  const dark = root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  root.dataset.theme = dark ? "light" : "dark";
+  try { localStorage.setItem("arb-theme", root.dataset.theme); } catch (e) {}
+  if (last) renderChart(last.cumulative);
+});
+try { const t = localStorage.getItem("arb-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+window.addEventListener("resize", () => last && renderChart(last.cumulative));
+
+// ---- square off ------------------------------------------------------------------
+let sqGroup = null;
+function planTable(orders, done) {
+  return `<table style="margin-top:10px"><thead><tr><th>Party market</th><th>Sell</th><th class="num">Qty</th>
+    <th class="num">Avg cost</th><th class="num">${done ? "Filled" : "Best bid"}</th><th class="num">${done ? "Proceeds" : "Est. proceeds"}</th>
+    <th class="num">${done ? "Realized" : "Est. P&amp;L"}</th></tr></thead><tbody>${orders.map((o) => `<tr>
+      <td>${esc(o.party)}</td><td>${o.side.toUpperCase()}</td><td class="num">${o.qty}</td><td class="num">${num(o.avg_cost, 3)}</td>
+      <td class="num">${done ? `${o.filled ?? 0} / ${o.qty}` : (o.best_price == null ? "none" : num(o.best_price, 3))}</td>
+      <td class="num">${num(done ? o.proceeds : o.est_proceeds)}</td>
+      <td class="num">${pnl(done ? o.realized_pnl : o.est_pnl)}</td></tr>`).join("")}</tbody></table>`;
+}
+async function openSquareOff(groupId, race) {
+  sqGroup = groupId;
+  $("sq-title").textContent = `Square off: ${race}`;
+  $("sq-body").innerHTML = "Loading live prices…";
+  $("sq-go").disabled = true; $("sq-go").textContent = "Sell at market";
+  $("sq").showModal();
+  try {
+    const res = await fetch(`/api/square-off/preview?group_id=${encodeURIComponent(groupId)}`, { cache: "no-store" });
+    const plan = await res.json();
+    if (!res.ok) throw new Error(plan.message || res.statusText);
+    if (!plan.orders.length) { $("sq-body").textContent = plan.message; return; }
+    $("sq-body").innerHTML = `<div>Sells only the shares that are <b>not</b> part of a complete set.
+      ${plan.sets_kept} complete set(s) stay untouched and still pay at settlement.</div>
+      ${planTable(plan.orders, false)}
+      <div style="margin-top:10px">Estimated result: ${pnl(plan.est_pnl)} on proceeds of ${num(plan.est_proceeds)}.
+      Prices are live and can move before the order lands.</div>
+      ${plan.ok ? "" : `<div class="err">Not enough bids to sell everything now: square-off is disabled.</div>`}`;
+    $("sq-go").disabled = !plan.ok;
+  } catch (err) {
+    $("sq-body").innerHTML = `<div class="err">${esc(err.message)}</div>`;
+  }
+}
+$("positions").addEventListener("click", (evt) => {
+  const b = evt.target.closest("button[data-sq]"); if (b) openSquareOff(b.dataset.sq, b.dataset.race);
+});
+$("sq-cancel").addEventListener("click", () => $("sq").close());
+$("sq-go").addEventListener("click", async () => {
+  $("sq-go").disabled = true; $("sq-go").textContent = "Selling…";
+  try {
+    const res = await fetch("/api/square-off", { method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+      body: JSON.stringify({ group_id: sqGroup }) });
+    const out = await res.json();
+    $("sq-body").innerHTML = `<div class="${out.ok ? "" : "err"}"><b>${esc(out.message || (out.ok ? "Done." : "Failed."))}</b></div>
+      ${out.results && out.results.length ? planTable(out.results, true) : ""}
+      ${out.realized_pnl != null ? `<div style="margin-top:10px">Realized: ${pnl(out.realized_pnl)}</div>` : ""}`;
+    $("sq-go").textContent = "Done";
+  } catch (err) {
+    $("sq-body").innerHTML = `<div class="err">${esc(err.message)}</div>`;
+    $("sq-go").textContent = "Sell at market";
+  }
+  refresh();
+});
+
+// ---- tabs ---------------------------------------------------------------------------
+const TABS = ["overview", "arb", "mm", "vb", "nb"];
+let activeTab = "overview";
+function showTab(name) {
+  activeTab = name;
+  for (const t of TABS) {
+    $(`tab-${t}`).hidden = t !== name;
+    $(`tabbtn-${t}`).setAttribute("aria-selected", String(t === name));
+  }
+  try { localStorage.setItem("dash-tab", name); } catch (e) {}
+  if (name === "arb") refreshUnwind();
+  if (name === "nb") refreshNB();
+  if (name === "mm") refreshMM(); else if (name === "vb") refreshVB(); else if (name === "overview") refreshOverview(); else if (last) renderChart(last.cumulative);
+}
+document.querySelectorAll("nav.maintabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+document.querySelector("nav.maintabs").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    const i = TABS.indexOf(activeTab), n = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+    showTab(n); $(`tabbtn-${n}`).focus();
+  }
+});
+
+// ---- market maker tab ----------------------------------------------------------------
+let mmLast = null;
+const px = (v, d = 3) => v == null ? "–" : Number(v).toFixed(d);
+function meter(pos, max) {
+  const f = Math.max(-1, Math.min(1, pos / Math.max(1, max)));
+  const color = f >= 0 ? "var(--series-1)" : "var(--critical)";
+  const left = f >= 0 ? 50 : 50 + f * 50, width = Math.abs(f) * 50;
+  return `<span class="meter" role="img" aria-label="inventory ${pos} of ±${max}"><span class="mid"></span>
+    <span class="bar" style="left:${left}%;width:${width}%;background:${color}"></span></span> <b>${pos > 0 ? "+" : ""}${pos}</b>`;
+}
+function mmStatusBanner(s) {
+  if (!s.available) return `<b>Market maker not running.</b> Start it from <code>predictions-cup/market_maker</code>:
+    <code>python3 -m mm run</code> (shadow) or <code>python3 -m mm run --live</code>.`;
+  const stale = s.age_s > 15;
+  const model = s.config && s.config.quote_model === "fn"
+    ? ` · model <b>Feil–Nendel optimal</b> (γ ${s.config.fn_gamma}, γ_T ${s.config.fn_gamma_T}, Δ ${s.config.fn_delta}, Q ${s.config.fn_Q})`
+    : s.config && s.config.quote_model === "as"
+    ? ` · model <b>Avellaneda–Stoikov</b> (γ ${s.config.as_gamma}/lot, τ ${Math.round(s.config.as_horizon_s / 60)} min)`
+    : s.config && s.config.quote_model ? ` · model <b>linear</b>` : "";
+  const mode = (s.mode === "live" ? "<b>LIVE</b>: real orders" : "<b>SHADOW</b>: no orders sent; fills simulated from the tape") + model;
+  const status = stale ? `<b>Not updating</b> (last state ${Math.round(s.age_s)} s ago: process stopped?)`
+    : s.status === "running" ? "Running" : `<b>${esc(s.status)}</b>`;
+  const stop = s.stop_reason ? ` · Stopped: <b>${esc(s.stop_reason)}</b>` : "";
+  const probe = s.cash_probe && s.cash_probe.verdict
+    ? ` · Cash probe: <b>${esc(s.cash_probe.verdict)}</b> (${num(s.cash_probe.reserved)} with ${s.cash_probe.resting_quotes} quotes resting)` : "";
+  const err = s.last_error ? `<div class="err" style="margin:6px 0 0">${esc(s.last_error)}</div>` : "";
+  return `${status} · ${mode}${stop} · started ${dateTime(s.started_at)}${probe}${err}`;
+}
+function renderMM(s) {
+  mmLast = s;
+  $("mm-banner").innerHTML = mmStatusBanner(s);
+  if (!s.available) { ["mm-kpis", "mm-legs", "mm-charts", "mm-fills"].forEach((id) => $(id).innerHTML = ""); $("mm-events").textContent = ""; return; }
+  const p = s.pnl;
+  $("mm-kpis").innerHTML = [
+    tile("Market-maker P&amp;L", pk("mm.total", p.total), `Stops at ${num(p.loss_stop, 0)}`),
+    tile("Realized (closed trades)", s.accounting && s.accounting.realized != null ? pk("mm.real", s.accounting.realized) : "–",
+      s.accounting && s.accounting.rebuilt_at
+        ? `Already in your cash and account value · from exchange fills ${time(s.accounting.rebuilt_at)}`
+        : "Run python3 -m mm books"),
+    tile("Unrealized (open inventory)",
+      s.site_view && s.site_view.unrealized != null ? pk("mm.unreal", s.site_view.unrealized) : "–",
+      `At site prices (as the site counts it)${s.accounting && s.accounting.unrealized != null
+        ? ` · at mid ${signed(s.accounting.unrealized)}` : ""}. ${s.site_view && s.site_view.positions != null
+        ? `${s.site_view.positions} open position${s.site_view.positions === 1 ? "" : "s"}, cost ${num(s.site_view.cost)}. ` : ""}`
+        + "Moves with prices; becomes realized when closed, or pays 1/0 at settlement"),
+    tile("Spread P&amp;L", pk("mm.spread", p.spread), "Edge vs fair value at each fill"),
+    tile("Inventory P&amp;L", pk("mm.inv", p.inventory), "Price moves on what we held"),
+    tile("Fills", String(s.fills_total), `${s.refreshes} quote refreshes`),
+    tile("Gross inventory", String(s.gross_inventory), "Shares, all legs"),
+    tile("Writes / min", `${s.writes_last_min}`, `API limit 30 · order errors ${s.order_errors}`),
+  ].join("");
+
+  const head = `<thead><tr><th>Market</th><th class="num">Book bid / ask</th><th class="num">Fair</th>
+    <th class="num">Our bid</th><th class="num">Our ask</th><th class="num">Width / floor</th>
+    <th class="num" title="Optimal model: fitted log-odds volatility σ, spread sensitivity k, activity A, and the quote skew vs fair">Model σ · k · A</th>
+    <th>Inventory</th><th class="num">P&amp;L</th><th class="num">Spread P&amp;L</th><th class="num">Race worst</th>
+    <th class="num">Fills</th><th class="num">Markout 30 / 60 s</th><th>Status</th></tr></thead>`;
+  const rows = s.legs.map((l) => `<tr>
+      <td><b>${esc(l.race)}</b><div class="muted">${esc(l.party)}${l.selected ? "" : " · inventory only"}</div></td>
+      <td class="num">${px(l.best_bid)} / ${px(l.best_ask)}</td><td class="num">${px(l.fair, 4)}</td>
+      <td class="num">${l.bid == null ? "–" : `${l.bid_size} @ ${px(l.bid)}`}</td>
+      <td class="num">${l.ask == null ? "–" : `${l.ask_size} @ ${px(l.ask)}`}</td>
+      <td class="num">${l.width_ticks ?? "–"} / ${l.floor_ticks ?? "–"}</td>
+      <td class="num">${l.fn ? `σ ${l.fn.sigma} · k ${l.fn.k}<div class="muted">A ${l.fn.A} · ${l.fn.trades} trades${l.reservation != null && l.fair != null ? ` · skew ${signed(l.reservation - l.fair, 4)}` : ""}</div>`
+        : l.reservation == null ? `<span class="muted">vol ${l.vol_ticks ?? "–"}</span>`
+        : `${px(l.reservation, 4)}<div class="muted">k ${l.as_k ?? "–"} · σ ${l.as_sigma_ticks_30m ?? "–"}t</div>`}</td>
+      <td>${meter(l.pos, l.max_inventory)}${l.entry != null && l.pos
+        ? `<div class="muted">entry ${px(l.entry)} · ${l.age_s != null ? Math.round(l.age_s / 60) + " min" : ""}</div>` : ""}</td>
+      <td class="num">${pk("mmleg." + l.exchange_id, l.pnl)}</td><td class="num">${pnl(l.spread_pnl)}</td><td class="num">${pnl(l.race_worst)}</td>
+      <td class="num">${l.fills}</td><td class="num">${l.markout30 == null ? "–" : signed(l.markout30, 4)} / ${l.markout60 == null ? "–" : signed(l.markout60, 4)}</td>
+      <td>${l.mode === "join" ? pill("repaired").replace("Repaired", "Join mode") : ""}
+        ${l.flags.length ? `<div class="muted">${esc(l.flags.join(", "))}</div>` : ""}
+        ${l.sizing && l.sizing.mult > 1.01 ? `<div class="hint" title="${esc(l.sizing.reason)}">size ×${l.sizing.mult} (${l.sizing.size} shares)</div>` : ""}
+        ${l.risk && (l.risk.bid_back || l.risk.ask_back)
+          ? `<div class="hint" title="${esc((l.risk.reasons || []).join("\n"))}">adverse: bid −${l.risk.bid_back}t · ask −${l.risk.ask_back}t</div>` : ""}
+        ${l.reason && l.reason !== "ok" ? `<div class="hint">${esc(l.reason)}</div>` : ""}</td></tr>`).join("");
+  $("mm-legs").innerHTML = head + `<tbody>${rows || `<tr><td colspan="14" class="empty">No markets selected yet (selection runs after warm-up).</td></tr>`}</tbody>`;
+
+  $("mm-charts").innerHTML = s.legs.map((l) => `<div class="card mmcard">
+      <h3>${esc(l.race)} · ${esc(l.party)}</h3>
+      <div class="meta">inventory ${l.pos > 0 ? "+" : ""}${l.pos} · P&amp;L ${signed(l.pnl)} · ${l.fills} fills</div>
+      <div class="mmchart" data-ex="${esc(l.exchange_id)}"><div class="tooltip"></div></div></div>`).join("")
+    || `<div class="empty">No history yet.</div>`;
+  document.querySelectorAll(".mmchart").forEach((el) => drawLegChart(el, s.history[el.dataset.ex] || []));
+
+  const fh = `<thead><tr><th>Time</th><th>Market</th><th>Side</th><th class="num">Qty</th><th class="num">Price</th>
+    <th class="num">30 s</th><th class="num">60 s</th></tr></thead>`;
+  $("mm-fills").innerHTML = fh + `<tbody>${s.recent_fills.map((f) => `<tr><td>${time(f.ts)}</td>
+      <td>${esc(f.race)} <span class="muted">${esc(f.party)}</span></td>
+      <td>${f.kind === "bid" ? "Bought YES" : "Sold YES"}</td><td class="num">${f.qty}</td><td class="num">${px(f.price)}</td>
+      <td class="num">${f.m30 == null ? "…" : pnl(f.m30, 4)}</td><td class="num">${f.m60 == null ? "…" : pnl(f.m60, 4)}</td></tr>`).join("")
+    || `<tr><td colspan="7" class="empty">No fills yet.</td></tr>`}</tbody>`;
+  $("mm-events").textContent = s.events.map((e) => `${time(e.ts)}  ${e.kind}${e.exchange_id ? " [" + e.exchange_id + "]" : ""}  ${e.detail}`).join("\n") || "(none)";
+}
+
+function drawLegChart(el, hist) {
+  el.querySelector("svg")?.remove();
+  const tip = el.querySelector(".tooltip");
+  if (hist.length < 2) { el.insertAdjacentHTML("afterbegin", `<div class="empty" style="padding:16px 0">Collecting history…</div>`); return; }
+  const W = Math.max(320, el.clientWidth), PH = 170, IH = 56, gap = 14, H = PH + gap + IH, m = { t: 8, r: 44, b: 18, l: 44 };
+  const t0 = hist[0].t, t1 = hist[hist.length - 1].t;
+  const vals = hist.flatMap((h) => [h.bb, h.ba, h.fair, h.qb, h.qa]).filter((v) => v != null);
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 0.01) { lo -= 0.005; hi += 0.005; }
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const X = (t) => m.l + (W - m.l - m.r) * ((t - t0) / Math.max(1, t1 - t0));
+  const Y = (v) => m.t + (PH - m.t - 6) * (1 - (v - lo) / (hi - lo));
+  const pos = hist.map((h) => h.pos || 0), pmax = Math.max(1, ...pos.map(Math.abs));
+  const IY = (v) => PH + gap + (IH / 2) * (1 - v / pmax);
+  const line = (key, color, dash) => {
+    let d = "", on = false;
+    hist.forEach((h) => { if (h[key] == null) { on = false; return; } d += `${on ? "L" : "M"}${X(h.t).toFixed(1)},${Y(h[key]).toFixed(1)}`; on = true; });
+    return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="${dash ? 1.5 : 2}" ${dash ? 'stroke-dasharray="4 3"' : ""} stroke-linejoin="round" stroke-linecap="round"/>` : "";
+  };
+  const ticks = niceTicks(lo, hi, 3).filter((v) => v >= lo && v <= hi);
+  // Direct end labels (relief for the lower-contrast series), nudged apart to avoid collisions.
+  const lastOf = (k) => { for (let i = hist.length - 1; i >= 0; i--) if (hist[i][k] != null) return hist[i][k]; return null; };
+  const labels = [["fair", "fair"], ["qb", "bid"], ["qa", "ask"]].map(([k, name]) => ({ name, v: lastOf(k) }))
+    .filter((x) => x.v != null).map((x) => ({ ...x, y: Y(x.v) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labels.length; i++) if (labels[i].y - labels[i - 1].y < 11) labels[i].y = labels[i - 1].y + 11;
+  let ipath = ""; hist.forEach((h, i) => { ipath += `${i ? "L" : "M"}${X(h.t).toFixed(1)},${IY(h.pos || 0).toFixed(1)}`; });
+  const svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img" aria-label="Price and quote history with inventory">
+    <g class="axis">${ticks.map((v) => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/>
+      <text x="${m.l - 6}" y="${Y(v) + 3}" text-anchor="end">${v.toFixed(3)}</text>`).join("")}
+      <text x="${m.l}" y="${PH + 2}" text-anchor="start">${time(t0)}</text><text x="${W - m.r}" y="${PH + 2}" text-anchor="end">${time(t1)}</text></g>
+    ${line("bb", "var(--text-muted)", true)}${line("ba", "var(--text-muted)", true)}
+    ${line("fair", "var(--series-1)")}${line("qb", "var(--series-3)")}${line("qa", "var(--series-2)")}
+    ${labels.map((l) => `<text class="endlabel" x="${W - m.r + 4}" y="${l.y + 3}">${l.name}</text>`).join("")}
+    <line x1="${m.l}" x2="${W - m.r}" y1="${IY(0)}" y2="${IY(0)}" stroke="var(--axis)"/>
+    <text class="axis" x="${m.l - 6}" y="${IY(0) + 3}" text-anchor="end">inv 0</text>
+    <text class="axis" x="${m.l - 6}" y="${PH + gap + 8}" text-anchor="end">+${pmax}</text>
+    <path d="${ipath}" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linejoin="round"/>
+    <line class="xh" y1="${m.t}" y2="${H - 2}" stroke="var(--axis)" visibility="hidden"/>
+    <rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/></svg>`;
+  el.insertAdjacentHTML("afterbegin", svg);
+  const hit = el.querySelector(".hit"), xh = el.querySelector(".xh");
+  hit.addEventListener("mousemove", (evt) => {
+    const rect = el.querySelector("svg").getBoundingClientRect(), x = (evt.clientX - rect.left) * (W / rect.width);
+    let best = hist[0]; for (const h of hist) if (Math.abs(X(h.t) - x) < Math.abs(X(best.t) - x)) best = h;
+    xh.setAttribute("x1", X(best.t)); xh.setAttribute("x2", X(best.t)); xh.setAttribute("visibility", "visible");
+    tip.innerHTML = `<div class="t">${time(best.t)}</div>Book ${px(best.bb)} / ${px(best.ba)} · fair ${px(best.fair, 4)}<br>
+      Our bid ${px(best.qb)} · our ask ${px(best.qa)}<br>Inventory <b>${best.pos > 0 ? "+" : ""}${best.pos}</b>`;
+    tip.style.display = "block";
+    tip.style.left = Math.min(rect.width - tip.offsetWidth - 4, Math.max(4, (X(best.t) / W) * rect.width + 10)) + "px";
+    tip.style.top = "4px";
+  });
+  hit.addEventListener("mouseleave", () => { tip.style.display = "none"; xh.setAttribute("visibility", "hidden"); });
+}
+
+async function refreshMM() {
+  try {
+    const res = await fetch("/api/mm-state", { cache: "no-store" });
+    renderMM(await res.json());
+  } catch (err) {
+    $("mm-banner").innerHTML = `<span class="err">Could not load market maker state: ${esc(err.message)}</span>`;
+  }
+}
+setInterval(() => { if (activeTab === "mm") refreshMM(); }, 3000);
+window.addEventListener("resize", () => { if (activeTab === "mm" && mmLast) document.querySelectorAll(".mmchart").forEach((el) => drawLegChart(el, mmLast.history[el.dataset.ex] || [])); });
+// ---- overview tab ----------------------------------------------------------------------
+let ovLast = null, trLeg = null, trMode = "best", trRest = "now", trPreview = null, trTimer = null;
+const sideLabel = (s) => s.toUpperCase();
+function enginePill(on, label, extra) {
+  return `<span class="pill"><span class="dot" style="background:${on ? "var(--good)" : "var(--critical)"}"></span>${label} ${on ? "running" : "<b>stopped</b>"}${extra || ""}</span>`;
+}
+function renderOverview(d) {
+  ovLast = d;
+  const e = d.engines, a = d.account, ar = d.arb, mm = d.mm, dir = d.directional;
+  $("ov-status").innerHTML = [
+    enginePill(e.arb_running, "Arb engine", e.arb_kill_file ? " · <b>KILL file set</b>" : ""),
+    enginePill(d.vb.running, "Value bets", d.vb.running && d.vb.mode ? ` · ${esc(d.vb.mode)}${d.vb.paused ? " · <b>paused</b>" : ""}` : ""),
+    enginePill(e.mm_running, "Market maker", e.mm_running && e.mm_mode ? ` · ${esc(e.mm_mode)}${e.mm_model ? " · " + esc(e.mm_model) : ""}` : ""),
+    `<span class="muted">updated ${time(d.generated_at)}</span>`].join("");
+  $("ov-kpis").innerHTML = [
+    tile("Total P&amp;L", pk("ov.total", a.total_pnl), `Account value ${num(a.account_value)} − ${num(a.initial, 0)} start`),
+    tile("Account value", num(a.account_value), "Cash + holdings at site prices"),
+    tile("Cash", num(a.cash), "Spendable now"),
+    tile("Realized", pk("ov.real", a.realized_all), "Cash + cost of open positions − start"),
+    tile("Unrealized (site)", pk("ov.unreal", a.site_unrealized), "What the site shows as P&amp;L"),
+    tile("Directional P&amp;L", pk("ov.dir", dir.unrealized), `${dir.count} unhedged leg${dir.count === 1 ? "" : "s"} · square off now ${signed(dir.pnl_if_squared_now)}`),
+    tile("Arb locked", pk("ov.locked", ar.locked), "Guaranteed at settlement"),
+    tile("Open orders", String(a.open_orders), "All strategies"),
+  ].join("");
+
+  const mmNote = mm.total_mid != null ? `at mid ${signed(mm.total_mid)}` : "no MM state";
+  $("ov-strats").innerHTML = `<thead><tr><th>Strategy</th><th class="num">P&amp;L (site prices)</th><th class="num">Realized</th>
+    <th class="num">Unrealized</th><th class="num">Other view</th><th class="num">Positions</th><th>Activity</th></tr></thead><tbody>
+    <tr><td><b>Arbitrage</b></td><td class="num">${pk("st.arb.site", ar.at_site)}</td><td class="num">${pk("st.arb.real", ar.realized)}</td><td class="num">${pk("st.arb.unreal", ar.unrealized)}</td>
+      <td class="num">locked ${pk("st.arb.locked", ar.locked)}<div class="hint" title="Shared markets: the site books sales oldest-shares-first across strategies">allocation diff ${signed(ar.allocation)}</div><div class="hint">guaranteed ${num(ar.guaranteed)} on capital ${num(ar.capital)}</div></td>
+      <td class="num">${ar.sets} balanced · ${ar.one_sided} one-sided</td><td>${ar.trades} trade attempts · ledger ${signed(ar.ledger_pnl)}</td></tr>
+    <tr><td><b>Market maker</b></td><td class="num">${pk("st.mm.site", mm.at_site)}</td><td class="num">${pk("st.mm.real", mm.realized)}</td><td class="num">${pk("st.mm.unreal", mm.unrealized_site)}</td>
+      <td class="num">${mmNote}<div class="hint">unrealized at mid ${signed(mm.unrealized_mid)}</div></td>
+      <td class="num">${mm.positions} leg${mm.positions === 1 ? "" : "s"} traded</td><td>${mm.fills ?? 0} fills${mm.rebuilt_at ? ` · books rebuilt ${time(mm.rebuilt_at)}` : ""}</td></tr>
+    <tr><td><b>Value bets</b>${d.vb.mode === "shadow" ? ' <span class="tag">shadow</span>' : ""}</td><td class="num">${pk("st.vb.site", d.vb.at_site)}</td>
+      <td class="num">${pk("st.vb.real", d.vb.realized)}</td><td class="num">${pk("st.vb.unreal", d.vb.unrealized)}</td>
+      <td class="num">${d.vb.expected_at_fair != null ? `at Kalshi fair ${signed(d.vb.expected_at_fair)}` : "–"}${d.vb.shadow_pnl ? `<div class="hint">paper: realized ${signed(d.vb.shadow_pnl.realized)}, at bid ${signed(d.vb.shadow_pnl.unrealized_at_bid)}</div>` : ""}</td>
+      <td class="num">${d.vb.positions} live leg${d.vb.positions === 1 ? "" : "s"}</td><td>cost ${num(d.vb.cost)}${d.vb.age_s != null ? ` · state ${Math.round(d.vb.age_s)} s old` : ""}</td></tr>
+    </tbody><tfoot><tr><td><b>Account</b></td><td class="num"><b>${pk("st.acct.total", a.total_pnl)}</b></td><td class="num"><b>${pk("st.acct.real", a.realized_all)}</b></td>
+      <td class="num"><b>${pk("st.acct.unreal", a.site_unrealized)}</b></td><td></td><td></td><td class="hint">Arb + value bets + MM = account (site prices); realized also includes the arb allocation difference</td></tr></tfoot>`;
+
+  const dh = `<thead><tr><th>Race · party</th><th>Source</th><th>Side</th><th class="num">Directional qty</th><th class="num">Avg cost</th>
+    <th class="num">Mark</th><th class="num">Cost</th><th class="num">Unrealized</th><th class="num">Best exit</th>
+    <th class="num">Fills now</th><th class="num">P&amp;L if squared now</th><th></th></tr></thead>`;
+  const rows = dir.legs.map((l, i) => {
+    const x = l.exit || {};
+    return `<tr><td><b>${esc(l.race)}</b><div class="muted">${esc(l.party)}</div></td>
+      <td><span class="tag">${esc(l.strategy)}</span></td><td>${sideLabel(l.side)}</td>
+      <td class="num">${l.qty}${l.held !== l.qty ? `<div class="hint">of ${l.held} held · ${l.sets} in sets</div>` : ""}</td>
+      <td class="num">${px(l.avg_cost)}</td><td class="num">${px(l.mark)}</td><td class="num">${num(l.cost)}</td>
+      <td class="num">${pk("dir.u." + l.exchange_id + l.side, l.unrealized)}</td>
+      <td class="num">${x.error ? `<span class="err">${esc(x.error)}</span>` : x.best_price == null ? "no bids" : px(x.best_price)}${x.avg_exit != null && x.avg_exit !== x.best_price ? `<div class="hint">avg ${px(x.avg_exit, 4)}</div>` : ""}</td>
+      <td class="num">${x.fill_now ?? "–"} / ${l.qty}</td><td class="num">${pk("dir.n." + l.exchange_id + l.side, x.pnl_now)}${x.resting_qty ? `<div class="hint">${x.resting_qty} unfilled</div>` : ""}</td>
+      <td><button type="button" class="trade" data-i="${i}">Square off…</button></td></tr>`;
+  }).join("");
+  $("ov-dir").innerHTML = dh + `<tbody>${rows || `<tr><td colspan="12" class="empty">No directional positions: everything is hedged.</td></tr>`}</tbody>`
+    + (dir.legs.length ? `<tfoot><tr><td><b>Total</b></td><td></td><td></td><td></td><td></td><td></td><td class="num"><b>${num(dir.cost)}</b></td>
+      <td class="num"><b>${pk("dir.tu", dir.unrealized)}</b></td><td></td><td></td><td class="num"><b>${pk("dir.tn", dir.pnl_if_squared_now)}</b></td><td></td></tr></tfoot>` : "");
+
+  const oh = `<thead><tr><th>Created</th><th>Race · party</th><th>Order</th><th class="num">Qty</th><th class="num">Price</th><th>Expires</th><th></th></tr></thead>`;
+  $("ov-orders").innerHTML = oh + `<tbody>${d.open_orders.map((o) => `<tr>
+      <td>${o.created ? new Date(o.created).toLocaleTimeString() : "–"}</td>
+      <td>${esc(o.race || o.exchange_id)} <span class="muted">${esc(o.party || "")}</span></td>
+      <td>${esc(String(o.action || "").toUpperCase())} ${esc(String(o.side || "").toUpperCase())}</td>
+      <td class="num">${o.qty ?? "–"}</td><td class="num">${px(o.price)}</td>
+      <td class="muted">${o.expires ? new Date(o.expires).toLocaleString() : "GTC"}</td>
+      <td><button type="button" class="act" data-cancel="${esc(o.id)}">Cancel</button></td></tr>`).join("")
+    || `<tr><td colspan="7" class="empty">No open orders.</td></tr>`}</tbody>`;
+}
+// ---- value bets tab --------------------------------------------------------------------
+function renderVB(s) {
+  vbLast = s;
+  if (!s.available) {
+    $("vb-banner").innerHTML = `<b>Value bettor has not run yet.</b> From <code>predictions-cup/value_bet</code>: <code>python3 -m vb run</code> (shadow) or <code>python3 -m vb run --live</code>.`;
+    ["vb-kpis", "vb-pos", "vb-edges", "vb-trades"].forEach((id) => $(id).innerHTML = ""); $("vb-events").textContent = ""; return;
+  }
+  const stale = s.age_s > Math.max(180, 3 * (s.config.cycle_s || 60));
+  $("vb-banner").innerHTML = `${s.paused ? "<b>PAUSED</b> (KILL file): no new orders" : s.running && !stale ? "Running" : `<b>${s.running ? "Not updating" : "Stopped"}</b>`} ·
+    ${s.mode === "live" ? "<b>LIVE</b>: real orders" : "<b>SHADOW</b>: orders simulated against the live book"} ·
+    source <b>Kalshi</b>${s.kalshi_stale
+      ? ` · <b class="loss">Kalshi unreachable</b>: last prices ${s.kalshi_at ? dateTime(s.kalshi_at) : "none saved"}; positions valued on live Super Market prices, <b>not trading</b>`
+      : s.kalshi_at ? ` (prices ${ago((Date.now() / 1000) - s.kalshi_at)})` : ""} · mapped ${s.mapped_legs}/${s.our_legs} legs · cycle ${s.cycles} · updated ${Math.round(s.age_s)} s ago
+    ${s.last_error ? `<div class="err" style="margin:6px 0 0">${esc(s.last_error)}</div>` : ""}`;
+  const c = s.config, cost = s.positions.reduce((a, p) => a + p.cost, 0);
+  $("vb-kpis").innerHTML = [
+    tile("Realized", pk("vb.real", s.pnl.realized), "Closed value bets"),
+    tile("Unrealized at bid", pk("vb.bid", s.pnl.unrealized_at_bid), "If sold now at the best bid"),
+    tile("Expected at fair", pk("vb.fair", s.pnl.expected_at_fair), "Open positions valued at Kalshi's probability"),
+    tile("Deployed", num(cost), `${s.positions.length} position${s.positions.length === 1 ? "" : "s"} · bankroll ${num(s.bankroll, 0)}`),
+    tile("Entry rule", `≥ ${num(c.min_edge * 100, 0)} pts`, `+ half Kalshi spread · ¼ Kelly · ≤ ${num(c.max_race_fraction * 100, 0)}% per race`),
+    tile("Exit rule", c.take_profit ? `bid ≥ fair + ${num(c.exit_edge, 2)}` : "hold to settlement", "Price caught up with Kalshi"),
+  ].join("");
+  vbRows = Object.fromEntries(s.rows.map((r) => [r.exchange_id, r]));
+  const posHead = `<thead><tr><th>Race · party</th><th>Side</th><th class="num">Shares</th><th class="num">Bought @</th><th class="num">Cost</th>
+    <th class="num">Best bid / ask</th><th class="num">Kalshi (your side)</th><th class="num" title="model fair − best bid">Edge left</th><th class="num">Unrealized at bid</th>
+    <th class="num">Expected at fair</th><th class="num" title="Hold to settlement and the market resolves YES">If settles YES</th>
+    <th class="num" title="Hold to settlement and the market resolves NO">If settles NO</th><th class="num">Realized</th><th></th></tr></thead>`;
+  const settle = (p, outcome) => p.side === outcome ? p.held * (1 - p.avg_cost) : -p.held * p.avg_cost;
+  $("vb-pos").innerHTML = posHead + `<tbody>${s.positions.map((p, i) => {
+      const q = sideQuote(vbRows[p.exchange_id], p.side);
+      const left = p.fair != null && q.bid != null ? p.fair - q.bid : null;
+      return `<tr><td><b>${esc(p.race)}</b><div class="muted">${esc(p.party)}</div>${kLink(vbRows[p.exchange_id])}</td><td>${p.side.toUpperCase()}</td>
+        <td class="num">${p.held}</td><td class="num">${px(p.avg_cost, 4)}</td><td class="num">${num(p.cost)}</td>
+        <td class="num">${px(q.bid)} / ${px(q.ask)}<div class="hint">YES ${px(q.ybid)} / ${px(q.yask)}</div></td>
+        <td class="num">${px(p.kalshi ?? p.fair, 4)}<div class="hint">YES ${px(q.yfair, 4)}</div>${p.kalshi != null && p.fair != null && Math.abs(p.kalshi - p.fair) > 1e-6
+          ? `<div class="hint" title="The model never treats an outcome as more than 98% (or less than 2%) likely">model uses ${px(p.fair)} (2% floor)</div>` : ""}</td>
+        <td class="num" title="Kalshi fair − best bid: what is still left to earn per share">${left == null ? "–" : signed(left, 3)}</td>
+        <td class="num">${pk("vbpos.b." + p.exchange_id + p.side, p.unrealized_bid)}</td><td class="num">${pk("vbpos.f." + p.exchange_id + p.side, p.unrealized_fair)}</td>
+        <td class="num">${pnl(settle(p, "yes"))}<div class="hint">${p.side === "yes" ? "your side wins" : "your side loses"}</div></td>
+        <td class="num">${pnl(settle(p, "no"))}<div class="hint">${p.side === "no" ? "your side wins" : "your side loses"}</div></td>
+        <td class="num">${pk("vbpos.r." + p.exchange_id + p.side, p.realized)}</td>
+        <td style="white-space:nowrap"><button type="button" class="ghost" style="padding:3px 10px;font-size:12px" data-vbtrades="${esc(p.exchange_id)}">Trades</button>
+          <button type="button" class="trade" data-vbsq="${i}">Square off…</button></td></tr>`;
+    }).join("") || `<tr><td colspan="14" class="empty">No open value bets.</td></tr>`}</tbody>`
+    + (s.positions.length ? `<tfoot><tr><td><b>Total</b></td><td></td><td></td><td></td><td class="num"><b>${num(s.positions.reduce((a, p) => a + p.cost, 0))}</b></td>
+      <td></td><td></td><td></td><td class="num"><b>${pk("vbpos.tb", s.pnl.unrealized_at_bid)}</b></td><td class="num"><b>${pk("vbpos.tf", s.pnl.expected_at_fair)}</b></td>
+      <td colspan="2" class="hint" style="text-align:center">all win ${pnl(s.positions.reduce((a, p) => a + p.held * (1 - p.avg_cost), 0))}<br>all lose ${pnl(-s.positions.reduce((a, p) => a + p.cost, 0))}</td>
+      <td class="num"><b>${pk("vbpos.tr", s.pnl.realized)}</b></td><td></td></tr></tfoot>` : "");
+  const blocked = s.blocked || [];
+  $("vb-blocked").innerHTML = blocked.length ? "Not re-buying: " + blocked.map((b) => {
+      const r = vbRows[b.exchange_id];
+      return `<span class="chip">${esc(r ? `${r.race} · ${r.party}` : b.exchange_id)} <button type="button" class="ghost" style="padding:0 6px;font-size:11px" data-unblock="${esc(b.exchange_id)}">allow again</button></span>`;
+    }).join(" ") : "";
+  renderVBTrades();
+  const best = (r) => Math.max(r.edge_yes ?? -9, r.edge_no ?? -9);
+  $("vb-edges").innerHTML = `<thead><tr><th>Race · party</th><th class="num">Kalshi fair</th><th class="num">Kalshi spread · vol</th>
+    <th class="num">Our bid / ask</th><th class="num">Edge YES</th><th class="num">Edge NO</th><th class="num">Need</th><th>Status</th></tr></thead><tbody>${
+    s.rows.slice(0, 40).map((r) => `<tr><td><b>${esc(r.race)}</b><div class="muted">${esc(r.party)}</div>${kLink(r)}</td>
+      <td class="num">${px(r.fair)}</td><td class="num">${px(r.spread)} · ${num(r.volume, 0)}</td><td class="num">${px(r.bid)} / ${px(r.ask)}</td>
+      <td class="num">${r.edge_yes == null ? "–" : pnl(r.edge_yes, 3)}</td><td class="num">${r.edge_no == null ? "–" : pnl(r.edge_no, 3)}</td>
+      <td class="num">${px(r.need)}</td>
+      <td>${!r.ok ? `<span class="muted">${esc(r.reason)}</span>` : best(r) >= r.need ? `<b>${esc(r.decision || "candidate")}</b>${r.decision_reason ? `<div class="hint">${esc(r.decision_reason)}</div>` : ""}` : `<span class="muted">below need</span>`}</td></tr>`).join("")}</tbody>`;
+  $("vb-events").textContent = s.events.map((e) => `${time(e.ts)}  ${e.kind}  ${e.detail}`).join("\n") || "(none)";
+}
+let vbRows = {}, vbFilter = "all", vbMarket = null;
+function kLink(r) {
+  if (!r || !r.kalshi_url) return "";
+  return `<div class="hint"><a href="${esc(r.kalshi_url)}" target="_blank" rel="noopener noreferrer" title="${esc(r.kalshi_title || "")} · ${esc((r.kalshi_tickers || []).join(", "))}">Kalshi: ${esc(r.kalshi_event)} ↗</a>
+    · <a href="${esc(r.kalshi_series_url)}" target="_blank" rel="noopener noreferrer">series ↗</a></div>`;
+}
+function sideQuote(r, side) {
+  const ybid = r ? r.bid : null, yask = r ? r.ask : null, yfair = r ? r.fair : null;
+  return side === "yes" ? { bid: ybid, ask: yask, ybid, yask, yfair }
+    : { bid: yask == null ? null : 1 - yask, ask: ybid == null ? null : 1 - ybid, ybid, yask, yfair };
+}
+function renderVBTrades() {
+  if (!vbLast) return;
+  const orders = vbLast.orders.filter((o) => (vbFilter === "all" || o.action === vbFilter) && (!vbMarket || o.exchange_id === vbMarket));
+  $("vb-market-filter").innerHTML = vbMarket ? ` · showing one market <button type="button" class="ghost" style="padding:0 6px;font-size:11px" id="vb-clear-market">show all</button>` : "";
+  const head = `<thead><tr><th>Time</th><th>Race · party</th><th>Order</th><th class="num">Filled / qty</th><th class="num">Limit</th>
+    <th class="num">Price (avg)</th><th class="num">Cash</th><th class="num">Kalshi fair then</th><th class="num">Edge then</th>
+    <th class="num">Bid now</th><th class="num">Kalshi fair now</th><th class="num">P&amp;L now</th><th>Status</th></tr></thead>`;
+  const body = orders.map((o) => {
+    const q = sideQuote(vbRows[o.exchange_id], o.side), r = vbRows[o.exchange_id];
+    const fairNow = r && r.fair != null ? (o.side === "yes" ? r.fair : 1 - r.fair) : null;
+    const fairThen = o.fair == null ? null : (o.side === "yes" ? o.fair : 1 - o.fair);
+    const price = o.avg_price ?? (o.filled ? o.limit_price : null);
+    const cash = o.filled && price != null ? (o.action === "buy" ? -1 : 1) * o.filled * price : null;
+    const pnlNow = o.action === "buy" && o.filled && price != null && q.bid != null ? o.filled * (q.bid - price) : null;
+    return `<tr><td title="${esc(dateTime(o.ts))}">${dateTime(o.ts)}</td><td>${esc(o.race)} <span class="muted">${esc(o.party)}</span>${kLink(r)}</td>
+      <td><b>${o.action.toUpperCase()}</b> ${o.side.toUpperCase()}${String(o.order_id).startsWith("shadow") ? ' <span class="tag">shadow</span>' : ""}</td>
+      <td class="num">${o.filled ?? 0} / ${o.qty}</td><td class="num">${px(o.limit_price)}</td><td class="num">${px(price, 4)}</td>
+      <td class="num">${cash == null ? "–" : signed(cash)}</td><td class="num">${px(fairThen)}</td>
+      <td class="num">${o.edge == null ? "–" : signed(o.edge, 3)}</td><td class="num">${px(q.bid)}</td><td class="num">${px(fairNow)}</td>
+      <td class="num">${pnlNow == null ? (o.action === "sell" ? '<span class="muted">realized</span>' : "–") : pk("vbtr." + o.order_id, pnlNow)}</td>
+      <td>${esc(o.status)}<div class="hint">#${esc(o.order_id)}</div></td></tr>`;
+  }).join("");
+  $("vb-trades").innerHTML = head + `<tbody>${body || `<tr><td colspan="13" class="empty">No trades for this filter.</td></tr>`}</tbody>`;
+}
+let vbLast = null;
+document.querySelectorAll("#vb-filter button").forEach((b) => b.addEventListener("click", () => {
+  vbFilter = b.dataset.vbf;
+  document.querySelectorAll("#vb-filter button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  renderVBTrades();
+}));
+$("tab-vb").addEventListener("click", async (evt) => {
+  const t = evt.target.closest("button[data-vbtrades]");
+  if (t) { vbMarket = t.dataset.vbtrades; renderVBTrades(); $("vb-trades").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (evt.target.closest("#vb-clear-market")) { vbMarket = null; renderVBTrades(); return; }
+  const sq = evt.target.closest("button[data-vbsq]");
+  if (sq) {
+    const p = vbLast.positions[Number(sq.dataset.vbsq)], q = sideQuote(vbRows[p.exchange_id], p.side);
+    openTrade({ exchange_id: p.exchange_id, side: p.side, qty: p.held, held: p.held, sets: 0, race: p.race, party: p.party,
+      strategy: "value bet", avg_cost: p.avg_cost, mark: q.bid ?? p.avg_cost, unrealized: p.unrealized_bid,
+      exit: { best_price: q.bid }, vb: true, fair: p.fair });
+    return;
+  }
+  const ub = evt.target.closest("button[data-unblock]");
+  if (ub) {
+    const res = await fetch("/api/vb-control", { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+      body: JSON.stringify({ action: "unblock", exchange_id: ub.dataset.unblock }) });
+    const out = await res.json(); if (!out.ok) alert(out.message);
+    refreshVB();
+  }
+});
+async function refreshVB() {
+  try { renderVB(await (await fetch("/api/vb-state", { cache: "no-store" })).json()); }
+  catch (err) { $("vb-banner").innerHTML = `<span class="err">Could not load value-bet state: ${esc(err.message)}</span>`; }
+}
+setInterval(() => { if (activeTab === "vb") refreshVB(); }, 10000);
+
+async function refreshOverview() {
+  try {
+    const res = await fetch("/api/overview", { cache: "no-store" });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.statusText);
+    $("error").textContent = "";
+    renderOverview(d);
+  } catch (err) {
+    $("error").textContent = `Could not load overview: ${err.message}`;
+  }
+}
+setInterval(() => { if (activeTab === "overview" && !$("tr").open) refreshOverview(); }, 15000);
+
+$("ov-dir").addEventListener("click", (evt) => {
+  const b = evt.target.closest("button[data-i]"); if (b) openTrade(ovLast.directional.legs[Number(b.dataset.i)]);
+});
+$("ov-orders").addEventListener("click", async (evt) => {
+  const b = evt.target.closest("button[data-cancel]"); if (!b) return;
+  if (!confirm("Cancel this order? If it belongs to a running engine, that engine may place it again.")) return;
+  b.disabled = true;
+  const res = await fetch("/api/cancel-order", { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+    body: JSON.stringify({ order_id: b.dataset.cancel }) });
+  const out = await res.json();
+  if (!out.ok) alert(out.message);
+  refreshOverview();
+});
+
+function setSeg(attr, value) {
+  document.querySelectorAll(`#tr button[data-${attr}]`).forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === value)));
+}
+function openTrade(leg) {
+  trLeg = leg; trMode = "best"; trRest = "now"; trPreview = null;
+  $("tr-title").textContent = `Sell ${sideLabel(leg.side)}: ${leg.race} · ${leg.party}`;
+  $("tr-sub").innerHTML = `${leg.qty} directional ${sideLabel(leg.side)} shares @ avg cost ${px(leg.avg_cost, 4)} · ${esc(leg.strategy)}
+    · unrealized ${pnl(leg.unrealized)}${leg.sets ? ` · ${leg.sets} more are in hedged sets and are not sold` : ""}`;
+  $("tr-qty").value = leg.qty; $("tr-qty").max = leg.qty; $("tr-max").textContent = `max ${leg.qty}`;
+  $("tr-block-wrap").style.display = leg.strategy === "value bet" ? "flex" : "none"; $("tr-block").checked = true;
+  if (leg.fair != null) $("tr-sub").innerHTML += ` · Kalshi fair ${px(leg.fair)}`;
+  $("tr-limit").value = leg.exit && leg.exit.best_price != null ? leg.exit.best_price : px(leg.mark);
+  setSeg("mode", "best"); setSeg("rest", "now"); syncMode();
+  $("tr").showModal();
+  loadPreview();
+}
+function syncMode() {
+  document.querySelectorAll("#tr .lim").forEach((el) => el.style.display = trMode === "limit" ? "" : "none");
+}
+function trQty() { return Math.max(1, Math.min(trLeg.qty, Math.floor(Number($("tr-qty").value) || 0))); }
+function trLimit() {
+  const v = Number($("tr-limit").value);
+  return v > 0 ? Math.round(v / 0.005) * 0.005 : null;
+}
+async function loadPreview() {
+  if (!trLeg) return;
+  $("tr-go").disabled = true;
+  const q = new URLSearchParams({ exchange_id: trLeg.exchange_id, side: trLeg.side, qty: trQty() });
+  const lim = trMode === "limit" ? trLimit() : null;
+  if (lim != null) q.set("limit", lim.toFixed(3));
+  if (trLeg.vb) q.set("avg_cost", trLeg.avg_cost);
+  $("tr-preview").innerHTML = "Fetching the live book…";
+  try {
+    const res = await fetch(`/api/exit-preview?${q}`, { cache: "no-store" });
+    const p = await res.json();
+    if (!p.ok) throw new Error(p.message || "preview failed");
+    trPreview = p; renderPreview();
+  } catch (err) { $("tr-preview").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+}
+function renderPreview() {
+  const p = trPreview, qty = p.qty, avg = trLeg.avg_cost;
+  const lines = [
+    ["Best bid for your " + sideLabel(p.side), p.best_price == null ? "none" : px(p.best_price)],
+    ["Fills right now", `${p.fill_now} of ${qty}${p.fill_now ? ` · avg ${px(p.avg_exit, 4)}, worst ${px(p.worst_price)}` : ""}`],
+    ["Proceeds now", num(p.proceeds_now)],
+    ["P&amp;L on what fills now", pnl(p.pnl_now)],
+  ];
+  let price = null, mode = "now", label = "";
+  if (trMode === "best") {
+    price = p.worst_price;
+    label = p.fill_now ? `Sell ${p.fill_now} ${sideLabel(p.side)} now (limit ${px(price)})` : "Nothing to sell into";
+    if (p.fill_now < qty) lines.push(["Not filled", `${qty - p.fill_now} share(s): not enough bids; they stay in your position`]);
+  } else {
+    price = p.limit;
+    lines.push(["P&amp;L if all " + qty + " sell at " + px(p.limit), pnl(p.pnl_if_all_at_limit)]);
+    if (p.resting_qty) lines.push([trRest === "rest" ? `${p.resting_qty} rest at ${px(p.limit)}` : `${p.resting_qty} not filled`,
+      trRest === "rest" ? `total P&amp;L if they fill later ${pnl(p.pnl_if_rest_fills)}` : "cancelled straight away"]);
+    mode = trRest;
+    const n = mode === "rest" ? qty : p.fill_now;
+    label = n ? (mode === "rest" ? `Sell ${qty} ${sideLabel(p.side)} at ≥ ${px(price)}` : `Sell ${p.fill_now} ${sideLabel(p.side)} at ≥ ${px(price)}`) : `Nothing fills at ${px(price)}`;
+  }
+  lines.push(["Breakeven price", px(avg, 4)]);
+  $("tr-preview").innerHTML = `<table>${lines.map(([k, v]) => `<tr><td class="muted">${k}</td><td><b>${v}</b></td></tr>`).join("")}</table>
+    <div class="hint">Live book at ${new Date().toLocaleTimeString()}: prices can move before the order lands; the limit protects you.</div>`;
+  const can = price != null && (mode === "rest" ? true : p.fill_now > 0);
+  $("tr-go").disabled = !can; $("tr-go").textContent = label || "Sell";
+  $("tr-go").dataset.price = price ?? ""; $("tr-go").dataset.mode = mode;
+}
+const schedulePreview = () => { clearTimeout(trTimer); trTimer = setTimeout(loadPreview, 400); };
+$("tr-qty").addEventListener("input", schedulePreview);
+$("tr-limit").addEventListener("input", schedulePreview);
+document.querySelectorAll("#tr button[data-mode]").forEach((b) => b.addEventListener("click", () => { trMode = b.dataset.mode; setSeg("mode", trMode); syncMode(); loadPreview(); }));
+document.querySelectorAll("#tr button[data-rest]").forEach((b) => b.addEventListener("click", () => { trRest = b.dataset.rest; setSeg("rest", trRest); if (trPreview) renderPreview(); }));
+$("tr-refresh").addEventListener("click", loadPreview);
+$("tr-close").addEventListener("click", () => { $("tr").close(); refreshOverview(); if (activeTab === "vb") refreshVB(); });
+$("tr-go").addEventListener("click", async () => {
+  const go = $("tr-go"), price = Number(go.dataset.price);
+  go.disabled = true; go.textContent = "Sending…";
+  try {
+    const res = await fetch("/api/trade", { method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+      body: JSON.stringify({ exchange_id: trLeg.exchange_id, side: trLeg.side, qty: trQty(), price: Number(price.toFixed(3)), mode: go.dataset.mode,
+        block_vb: trLeg.strategy === "value bet" ? $("tr-block").checked : false }) });
+    const out = await res.json();
+    $("tr-preview").innerHTML = out.ok
+      ? `<b>${esc(out.message)}</b><div>Proceeds ${num(out.proceeds)} · realized P&amp;L ${pnl(out.pnl)} · order ${esc(out.order_id)}</div>`
+      : `<div class="err">${esc(out.message)}</div>`;
+    go.textContent = out.ok ? "Done" : "Failed";
+  } catch (err) {
+    $("tr-preview").innerHTML = `<div class="err">${esc(err.message)}</div>`; go.textContent = "Sell";
+  }
+  refresh();
+});
+
+try {
+  const h = location.hash.slice(1);
+  const t = TABS.includes(h) ? h : localStorage.getItem("dash-tab");
+  showTab(TABS.includes(t) ? t : "overview");
+} catch (e) { showTab("overview"); }
+
+// ---- pagination (50 rows per page) ------------------------------------------------------
+const PAGE_SIZE = 50, pages = {};
+function pageSlice(id, items) {
+  const n = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  pages[id] = Math.min(pages[id] || 0, n - 1);
+  const start = pages[id] * PAGE_SIZE;
+  const el = $(`${id}-pager`);
+  if (el) el.innerHTML = items.length <= PAGE_SIZE ? (items.length ? `${items.length} rows` : "")
+    : `<button type="button" data-pg="${id}" data-dir="-1" ${pages[id] === 0 ? "disabled" : ""}>‹ Prev</button>
+       <span>${start + 1}–${Math.min(start + PAGE_SIZE, items.length)} of ${items.length} · page ${pages[id] + 1} of ${n}</span>
+       <button type="button" data-pg="${id}" data-dir="1" ${pages[id] >= n - 1 ? "disabled" : ""}>Next ›</button>`;
+  return { start, rows: items.slice(start, start + PAGE_SIZE) };
+}
+const RERENDER = {
+  "uw-table": () => uwLast && renderUnwind(uwLast),
+  "trades": () => last && renderTrades(last.trades),
+  "positions": () => last && renderPositions(last.positions),
+};
+document.addEventListener("click", (evt) => {
+  const b = evt.target.closest(".pager button[data-pg]"); if (!b) return;
+  pages[b.dataset.pg] = Math.max(0, (pages[b.dataset.pg] || 0) + Number(b.dataset.dir));
+  RERENDER[b.dataset.pg]?.();
+  $(b.dataset.pg).scrollIntoView({ behavior: "smooth", block: "nearest" });
+});
+
+// ---- unwind arbitrage sets -------------------------------------------------------------
+let uwLast = null, uwRace = null, uwMode = "now", uwTimer = null;
+function renderUnwind(d) {
+  uwLast = d;
+  const t = d.totals;
+  $("uw-kpis").innerHTML = [
+    tile("Capital in sets", num(t.capital), `${num(t.sets, 0)} sets in ${d.races.length} races`),
+    tile("Locked by holding", pk("uw.locked", t.locked), t.capital ? `${num(100 * t.locked / t.capital, 2)}% on capital, paid Nov 4` : ""),
+    tile("If all sold now at bids", pk("uw.bid", t.pnl_at_bid), "Top of book; frees all capital"),
+    tile("If all sold at mid", pk("uw.mid", t.pnl_at_mid), "Needs patience (resting / watch)"),
+    tile("Freeable at break-even now", num(t.capital_free_at_breakeven || 0), "Races whose set bid ≥ your cost"),
+    tile("Watching", String(d.watches.filter((w) => w.status === "watching").length), "Auto-sell when set price ≥ target"),
+  ].join("");
+  const head = `<thead><tr><th>Race</th><th class="num">Sets</th><th class="num">Cost / set</th><th class="num">Pays / set</th>
+    <th class="num">Capital</th><th class="num">Locked (return)</th><th class="num">Set bid now</th><th class="num">Gap to break-even</th>
+    <th class="num">If sold now (bid)</th><th class="num">At mid</th><th>Status</th><th></th></tr></thead>`;
+  const pg = pageSlice("uw-table", d.races);
+  const body = pg.rows.map((r, j) => {
+    const i = pg.start + j;
+    const w = r.watch;
+    const status = w ? (w.status === "watching"
+        ? `<b>watching</b> ≥ ${px(w.target, 3)}<div class="hint">${w.remaining} left · sold ${w.sold}${w.last_set_price != null ? ` · last ${px(w.last_set_price, 3)}` : ""}</div>`
+        : `${esc(w.status)}<div class="hint">sold ${w.sold} · P&amp;L ${signed(w.pnl)}</div>`)
+      : r.blocked ? `<span class="muted">unwound · not re-bought</span>` : "";
+    return `<tr><td><b>${esc(r.race)}</b><div class="legline">${r.legs.map((l, k) =>
+        `${esc(String(l.party).replace(/ Party$/, ""))} <b>${l.qty}</b>@${px(l.avg_cost)} (bid ${px(r.leg_quotes[k].no_bid)})`).join(" · ")}</div></td>
+      <td class="num">${r.sets}</td><td class="num">${px(r.cost_per_set, 4)}</td><td class="num">${r.payout_per_set}</td>
+      <td class="num">${num(r.capital)}</td><td class="num">${pnl(r.locked)}<div class="hint">${r.return_pct == null ? "" : num(r.return_pct, 2) + "%"}</div></td>
+      <td class="num">${px(r.set_bid, 3)}<div class="hint">ask ${px(r.set_ask, 3)}</div></td>
+      <td class="num">${r.gap == null ? "–" : r.gap <= 0 ? `<span class="gain">at/above cost</span>` : px(r.gap, 3)}</td>
+      <td class="num">${pk("uw.b." + r.group_id, r.pnl_at_bid)}</td><td class="num">${pk("uw.m." + r.group_id, r.pnl_at_mid)}</td><td>${status}</td>
+      <td style="white-space:nowrap"><button type="button" class="trade" data-uw="${i}">Unwind…</button>
+        ${w && w.status === "watching" ? `<button type="button" class="act" data-uwcancel="${esc(r.group_id)}">Stop watching</button>` : ""}
+        ${r.blocked && !(w && w.status === "watching") ? `<button type="button" class="ghost" style="padding:3px 8px;font-size:12px" data-uwallow="${esc(r.group_id)}">Allow re-buy</button>` : ""}</td></tr>`;
+  }).join("");
+  $("uw-table").innerHTML = head + `<tbody>${body || `<tr><td colspan="12" class="empty">No complete arbitrage sets.</td></tr>`}</tbody>`
+    + (d.races.length ? `<tfoot><tr><td><b>Total</b></td><td class="num"><b>${num(t.sets, 0)}</b></td><td></td><td></td><td class="num"><b>${num(t.capital)}</b></td>
+      <td class="num"><b>${pk("uw.tl", t.locked)}</b></td><td></td><td></td><td class="num"><b>${pk("uw.tb", t.pnl_at_bid)}</b></td><td class="num"><b>${pk("uw.tm", t.pnl_at_mid)}</b></td><td></td><td></td></tr></tfoot>` : "");
+}
+async function refreshUnwind() {
+  try {
+    const res = await fetch("/api/arb-sets", { cache: "no-store" });
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || res.statusText);
+    renderUnwind(d);
+  } catch (err) { $("uw-table").innerHTML = `<tbody><tr><td class="err">Could not load sets: ${esc(err.message)}</td></tr></tbody>`; }
+}
+setInterval(() => { if (activeTab === "arb" && !$("uw").open) refreshUnwind(); }, 30000);
+$("uw-table").addEventListener("click", async (evt) => {
+  const b = evt.target.closest("button[data-uw]");
+  if (b) return openUnwind(uwLast.races[Number(b.dataset.uw)]);
+  const c = evt.target.closest("button[data-uwcancel]"), a = evt.target.closest("button[data-uwallow]");
+  if (c || a) {
+    await fetch(c ? "/api/unwind/cancel" : "/api/unwind/allow", { method: "POST",
+      headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+      body: JSON.stringify({ group_id: (c || a).dataset[c ? "uwcancel" : "uwallow"] }) });
+    refreshUnwind();
+  }
+});
+function openUnwind(r) {
+  uwRace = r; uwMode = "now";
+  $("uw-title").textContent = `Unwind: ${r.race}`;
+  $("uw-sub").innerHTML = `${r.sets} sets · cost ${px(r.cost_per_set, 4)} per set · pays ${r.payout_per_set} at settlement ·
+    capital ${num(r.capital)} · locked ${pnl(r.locked)} if held`;
+  $("uw-sets").value = r.sets; $("uw-sets").max = r.sets; $("uw-max").textContent = `max ${r.sets}`;
+  $("uw-target").value = r.cost_per_set.toFixed(3);
+  $("uw-target-hint").innerHTML = `your cost per set is ${px(r.cost_per_set, 4)} (= break-even); set bid now ${px(r.set_bid, 3)}`;
+  document.querySelectorAll("#uw button[data-uwmode]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.uwmode === "now")));
+  syncUw(); $("uw").showModal(); loadUwPreview();
+}
+function syncUw() { document.querySelectorAll("#uw .uwlim").forEach((el) => el.style.display = uwMode === "now" ? "none" : ""); }
+async function loadUwPreview() {
+  $("uw-go").disabled = true;
+  const q = new URLSearchParams({ group_id: uwRace.group_id, sets: Math.max(1, Math.floor(Number($("uw-sets").value) || 0)) });
+  if (uwMode !== "now" && Number($("uw-target").value) > 0) q.set("min_price", Number($("uw-target").value).toFixed(4));
+  $("uw-preview").innerHTML = "Fetching every leg's order book…";
+  try {
+    const res = await fetch(`/api/unwind/preview?${q}`, { cache: "no-store" });
+    const p = await res.json();
+    if (!p.ok) throw new Error(p.message || "preview failed");
+    renderUwPreview(p);
+  } catch (err) { $("uw-preview").innerHTML = `<div class="err">${esc(err.message)}</div>`; }
+}
+function renderUwPreview(p) {
+  const req = Math.max(1, Math.floor(Number($("uw-sets").value) || 0)), be = p.at_breakeven;
+  const legs = `<table style="margin-top:6px"><thead><tr><th>Leg</th><th class="num">NO held (arb)</th><th class="num">Avg cost</th>
+    <th class="num">Best NO bid (qty)</th><th class="num">Sell limit</th></tr></thead><tbody>${p.legs.map((l) => `<tr>
+    <td>${esc(l.party)}</td><td class="num">${l.qty}</td><td class="num">${px(l.avg_cost, 4)}</td>
+    <td class="num">${px(l.best_bid)} (${num(l.best_bid_qty, 0)})</td><td class="num">${p.fill_sets ? px(l.limit) : "–"}</td></tr>`).join("")}</tbody></table>`;
+  const depth = p.depth.map((x) => `${x.sets} @ ${px(x.set_price, 3)}`).join(" · ");
+  let rows;
+  if (uwMode === "watch") {
+    const X = Number($("uw-target").value);
+    rows = [
+      ["Target set price X", `${px(X, 3)} (cost ${px(p.cost_per_set, 4)}, set bid now ${px(p.set_bid, 3)})`],
+      ["Sellable at X right now", `${p.fill_sets} of ${req} sets`],
+      ["P&amp;L per set at X", pnl(X - p.cost_per_set, 4)],
+      [`If all ${req} sell at X`, `${pnl(req * (X - p.cost_per_set))} · frees ${num(req * X)} · vs holding ${signed(req * (X - p.payout_per_set))}`],
+      ["How it works", "Checks every ~45 s; sells whole sets (≥ 10 at a time) whenever every leg's bids add up to ≥ X. No one-sided risk."],
+    ];
+  } else {
+    rows = [
+      ["Sells now", `${p.fill_sets} of ${req} sets${p.fill_sets < req ? (uwMode === "limit" ? " (rest are below X)" : " (book too thin)") : ""}`],
+      ["Avg / worst set price", `${px(p.avg_set_price, 4)} / ${px(p.worst_set_price, 3)} (cost ${px(p.cost_per_set, 4)})`],
+      ["Capital freed", num(p.freed)],
+      ["P&amp;L vs what you paid", pnl(p.pnl)],
+      ["vs holding to settlement", `${signed(p.pnl_vs_holding)} <span class="muted">(holding pays ${p.payout_per_set} per set)</span>`],
+    ];
+  }
+  rows.push(["Sellable at break-even now", `${be.fill_sets} sets → frees ${num(be.freed)}, P&amp;L ${signed(be.pnl)}`]);
+  $("uw-preview").innerHTML = `<table>${rows.map(([k, v]) => `<tr><td class="muted">${k}</td><td><b>${v}</b></td></tr>`).join("")}</table>
+    ${legs}<div class="hint" style="margin-top:6px">Set-price depth: ${depth || "no bids"}</div>`;
+  const go = $("uw-go");
+  if (uwMode === "watch") { go.disabled = false; go.textContent = `Start watching ≥ ${px(Number($("uw-target").value), 3)}`; }
+  else { go.disabled = !p.fill_sets; go.textContent = p.fill_sets ? `Sell ${p.fill_sets} sets now (${signed(p.pnl)})` : "Nothing to sell"; }
+}
+document.querySelectorAll("#uw button[data-uwmode]").forEach((b) => b.addEventListener("click", () => {
+  uwMode = b.dataset.uwmode;
+  document.querySelectorAll("#uw button[data-uwmode]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+  syncUw(); loadUwPreview();
+}));
+const uwSchedule = () => { clearTimeout(uwTimer); uwTimer = setTimeout(loadUwPreview, 450); };
+$("uw-sets").addEventListener("input", uwSchedule);
+$("uw-target").addEventListener("input", uwSchedule);
+$("uw-refresh").addEventListener("click", loadUwPreview);
+$("uw-close").addEventListener("click", () => { $("uw").close(); refreshUnwind(); refresh(); });
+$("uw-go").addEventListener("click", async () => {
+  const go = $("uw-go");
+  const body = { group_id: uwRace.group_id, sets: Math.max(1, Math.floor(Number($("uw-sets").value) || 0)),
+    mode: uwMode === "watch" ? "watch" : "now", target: uwMode === "now" ? null : Number($("uw-target").value) };
+  if (body.mode === "now" && !confirm(`Sell up to ${body.sets} sets of ${uwRace.race} now? This sends real orders.`)) return;
+  go.disabled = true; go.textContent = "Sending…";
+  try {
+    const res = await fetch("/api/unwind", { method: "POST", cache: "no-store",
+      headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN }, body: JSON.stringify(body) });
+    const out = await res.json();
+    $("uw-preview").innerHTML = `<div class="${out.ok ? "" : "err"}"><b>${esc(out.message || (out.ok ? "Done." : "Failed."))}</b></div>
+      ${out.orders && out.orders.length ? `<table style="margin-top:8px"><thead><tr><th>Leg</th><th class="num">Sold</th><th class="num">Proceeds</th><th class="num">Order</th></tr></thead><tbody>${
+        out.orders.map((o) => `<tr><td>${esc(o.party)}</td><td class="num">${o.filled} / ${o.qty}</td><td class="num">${num(o.proceeds)}</td><td class="num">${esc(o.order_id || o.error || "")}</td></tr>`).join("")}</tbody></table>` : ""}`;
+    go.textContent = out.ok ? "Done" : "Failed";
+  } catch (err) { $("uw-preview").innerHTML = `<div class="err">${esc(err.message)}</div>`; go.textContent = "Sell"; }
+  refreshUnwind();
+});
+
+// ---- engine status bars (top of every tab) ---------------------------------------------
+const ago = (s) => s == null ? "–" : s < 90 ? `${Math.round(s)} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+function engineBar(key, e) {
+  let color, state;
+  if (e.running && e.paused) { color = "var(--warning)"; state = "Paused"; }
+  else if (e.running) { color = "var(--good)"; state = "Running"; }
+  else if (e.paused) { color = "var(--critical)"; state = "Stopped (stop flag set)"; }
+  else { color = "var(--critical)"; state = "Stopped"; }
+  let btn = "";
+  if (e.can_pause && !e.running && e.paused) {
+    btn = `<button type="button" class="trade" data-eng="${key}" data-act="resume">Clear stop flag</button>`;
+  } else if (e.can_pause && !e.running) {
+    btn = "";
+  } else if (e.can_pause) {
+    btn = e.paused
+      ? `<button type="button" class="trade" data-eng="${key}" data-act="resume">Resume trading</button>`
+      : `<button type="button" class="act" data-eng="${key}" data-act="pause">Pause trading</button>`;
+  } else if (e.running && !e.paused) {
+    btn = `<button type="button" class="act" data-eng="${key}" data-act="pause">Stop (cancel quotes)</button>`;
+  } else if (e.paused) {
+    btn = `<button type="button" class="trade" data-eng="${key}" data-act="resume">Clear stop flag</button>`;
+  }
+  const mode = (e.mode ? ` · <b>${e.mode.toUpperCase()}</b>` : "") + (e.high_impact ? ` <span class="flag">⚑ ${e.high_impact} HIGH IMPACT</span>` : "");
+  const stopped = !e.running ? `<span class="meta">start: <code>${esc(e.start)}</code></span>` : "";
+  return `<span class="name">${esc(e.label)}</span><span class="state">${state}</span>
+    <span class="meta">${mode}${e.age_s != null ? ` · last activity ${ago(e.age_s)}` : ""}${e.detail ? ` · ${esc(e.detail)}` : ""}</span>
+    ${stopped}<span class="spacer"></span>${btn}`.replace("<span class=\"meta\"> · ", "<span class=\"meta\">");
+}
+let engLast = null;
+function renderEngines(d) {
+  engLast = d;
+  document.querySelectorAll(".enginebar[data-engine]").forEach((el) => {
+    const e = d[el.dataset.engine]; if (!e) return;
+    const c = e.running && e.paused ? "var(--warning)" : e.running ? "var(--good)" : "var(--critical)";
+    el.style.setProperty("--c", c);
+    el.innerHTML = engineBar(el.dataset.engine, e);
+  });
+}
+async function refreshEngines() {
+  try { renderEngines(await (await fetch("/api/engines", { cache: "no-store" })).json()); } catch (err) {}
+}
+document.addEventListener("click", async (evt) => {
+  const b = evt.target.closest(".enginebar button[data-eng]"); if (!b) return;
+  const e = engLast[b.dataset.eng], act = b.dataset.act;
+  const msg = b.dataset.eng === "mm" && act === "pause"
+    ? "Stop the market maker? It cancels all its quotes and exits; restart it from the terminal."
+    : act === "pause" ? `Pause ${e.label}? It keeps running but places no new orders; positions are kept.`
+    : `Resume ${e.label}?`;
+  if (!confirm(msg)) return;
+  b.disabled = true;
+  const res = await fetch("/api/engine-control", { method: "POST", headers: { "Content-Type": "application/json", "X-Dashboard-Token": TOKEN },
+    body: JSON.stringify({ engine: b.dataset.eng, action: act }) });
+  const out = await res.json(); if (!out.ok) alert(out.message);
+  refreshEngines();
+});
+refreshEngines();
+setInterval(refreshEngines, 5000);
+
+// ---- news tab ---------------------------------------------------------------------------
+let nbLast = null;
+const parseD = (st) => { try { return JSON.parse(st.decision || "{}"); } catch (e) { return {}; } };
+const legMoves = (legs) => (legs || []).map((l) => `${esc(String(l.party).replace(/ Party$/, ""))} ${px(l.mid)}→<b>${px(l.new_prob)}</b>
+  <span class="${l.new_prob > l.mid ? "gain" : "loss"}">(${signed((l.new_prob - l.mid) * 100, 0)} pt)</span>`).join("<br>");
+const hl = (st) => `${st.link ? `<a href="${esc(st.link)}" target="_blank" rel="noopener noreferrer">${esc(st.title)}</a>` : esc(st.title)}
+  <div class="hint">${esc(st.source || "")}${st.published_ts ? ` · published ${dateTime(st.published_ts)}` : ""}${st.published_ts && st.seen_ts ? ` · seen ${Math.round((st.seen_ts - st.published_ts) / 60)} min later` : ""}</div>`;
+function renderNB(s) {
+  nbLast = s;
+  if (!s.available) { $("nb-kpis").innerHTML = ""; $("nb-alerts").innerHTML = `<div class="banner">News bettor has not run yet.</div>`; return; }
+  $("nb-alerts").innerHTML = s.high_impact.length ? `<div class="alert"><b>⚑ High-impact stories (last 24 h)</b>${s.high_impact.map((h) =>
+      `<div class="row"><span class="flag">⚑ ${num(h.impact * 100, 0)} pt</span> ${time(h.seen_ts)} · ${h.link ? `<a href="${esc(h.link)}" target="_blank" rel="noopener noreferrer">${esc(h.title)}</a>` : esc(h.title)}
+       <div class="hint">${legMoves(h.legs).replace(/<br>/g, " · ")} · ${esc(h.outcome || "")}</div></div>`).join("")}</div>` : "";
+  const st = s.stats || {}, lat = (s.stories || []).map((x) => x.latency_s).filter((x) => x != null);
+  $("nb-kpis").innerHTML = [
+    tile("Realized", pk("nb.real", s.pnl.realized), "Closed news trades"),
+    tile("Unrealized at bid", pk("nb.unreal", s.pnl.unrealized_at_bid), `${s.positions.length} open position${s.positions.length === 1 ? "" : "s"}`),
+    tile("Stories", `${st.analyzed ?? 0} / ${st.stories ?? 0}`, `analysed / seen · ${st.searches ?? 0} searches`),
+    tile("Signals", String(st.signals ?? 0), "Stories that passed the model and the rules"),
+    tile("Spikes / fades", `${st.spikes ?? 0} / ${st.fades ?? 0}`, "Spikes checked / faded (since start)"),
+    tile("Model", lat.length ? `${num(lat.reduce((a, b) => a + b, 0) / lat.length, 1)} s` : "–", esc(String(s.model || "").replace("nvidia/", ""))),
+    tile("High impact (24 h)", String(s.high_impact.length), "Model says ≥ 10-point move"),
+  ].join("");
+  $("nb-pos").innerHTML = `<thead><tr><th>Race · party</th><th>Strategy</th><th>Side</th><th class="num">Shares</th><th class="num">Avg cost</th><th class="num">Bid now</th>
+    <th class="num">Target</th><th class="num">Unrealized</th><th>Opened</th></tr></thead><tbody>${(s.positions || []).map((p) => `<tr>
+    <td><b>${esc(p.race)}</b> <span class="muted">${esc(p.party)}</span></td><td><span class="tag">${esc(p.strategy || "news")}</span></td><td>${p.side.toUpperCase()}</td><td class="num">${p.held}</td>
+    <td class="num">${px(p.avg_cost, 4)}</td><td class="num">${px(p.bid)}</td><td class="num">${px(p.target)}</td>
+    <td class="num">${pk("nbpos." + p.exchange_id + p.side, p.unrealized)}</td><td>${p.opened_ts ? dateTime(p.opened_ts) : "–"}</td></tr>`).join("")
+    || `<tr><td colspan="9" class="empty">No open positions.</td></tr>`}</tbody>`;
+  const spikes = pageSlice("nb-spikes", s.spikes || []).rows;
+  $("nb-spikes").innerHTML = `<thead><tr><th>Time</th><th>Market</th><th class="num">Move</th><th class="num">Volume</th>
+    <th class="num">Headlines</th><th>Model</th><th>Decision</th></tr></thead><tbody>${spikes.map((x) => {
+      let v = {}; try { v = JSON.parse(x.verdict || "{}"); } catch (e) {}
+      const faded = String(x.decision || "").startsWith("FADE");
+      return `<tr${faded ? ' style="background:color-mix(in srgb, var(--series-1) 10%, transparent)"' : ""}><td>${time(x.ts)}</td>
+        <td><b>${esc(x.race)}</b> <span class="muted">${esc(x.party)}</span></td>
+        <td class="num">${px(x.ref)} → <b>${px(x.now)}</b><div class="${x.move > 0 ? "gain" : "loss"}">${signed(x.move * 100, 1)} pt</div></td>
+        <td class="num">${x.volume == null ? "–" : num(x.volume, 0)}</td><td class="num">${x.headlines ?? "–"}</td>
+        <td>${v.reason ? `${v.justified ? "<b>justified</b>" : "not justified"} · “${esc(v.reason)}”` : "–"}</td>
+        <td>${faded ? '<span class="tag">fade</span> ' : ""}${esc(x.decision || "")}</td></tr>`;
+    }).join("") || `<tr><td colspan="7" class="empty">No spikes yet (needs ~10 min of price history after a start).</td></tr>`}</tbody>`;
+  const stories = pageSlice("nb-stories", s.stories || []).rows;
+  $("nb-stories").innerHTML = `<thead><tr><th>Seen</th><th>Story</th><th>Races</th><th>Verdict</th><th class="num">Conf.</th>
+    <th>Model's price moves</th><th>Decision</th><th class="num">Model</th></tr></thead><tbody>${stories.map((x) => {
+      const d = parseD(x);
+      const verdict = [d.fundamental ? `<b class="gain">fundamental</b>` : `<span class="muted">not fundamental</span>`,
+        d.novel === false ? "old news" : "", d.already_priced ? "priced in" : ""].filter(Boolean).join(" · ");
+      return `<tr${d._high ? ' style="background:color-mix(in srgb, var(--critical) 10%, transparent)"' : ""}>
+        <td>${time(x.seen_ts)}</td><td>${d._high ? `<span class="flag">⚑ HIGH IMPACT</span> ` : ""}${hl(x)}
+          ${d.reason ? `<div class="hint">“${esc(d.reason)}”</div>` : ""}</td>
+        <td>${esc(JSON.parse(x.races || "[]").join(", "))}</td><td>${verdict}</td>
+        <td class="num">${d.confidence != null ? num(d.confidence, 2) : "–"}</td><td>${legMoves(d._legs) || "–"}</td>
+        <td>${esc(x.outcome || "")}</td><td class="num">${x.latency_s != null ? num(x.latency_s, 1) + " s" : "–"}</td></tr>`;
+    }).join("") || `<tr><td colspan="8" class="empty">No stories analysed yet.</td></tr>`}</tbody>`;
+  const feed = pageSlice("nb-feed", s.feed || []).rows;
+  $("nb-feed").innerHTML = `<thead><tr><th>Seen</th><th>Story</th><th>Outcome</th></tr></thead><tbody>${feed.map((x) => `<tr>
+    <td>${time(x.seen_ts)}</td><td>${hl(x)}</td><td class="muted">${esc(x.outcome || "")}</td></tr>`).join("")
+    || `<tr><td colspan="3" class="empty">Nothing seen yet.</td></tr>`}</tbody>`;
+  $("nb-orders").innerHTML = `<thead><tr><th>Time</th><th>Race · party</th><th>Strategy</th><th>Order</th><th class="num">Filled</th><th class="num">Price</th><th>Why</th></tr></thead><tbody>${
+    (s.orders || []).map((o) => `<tr><td>${time(o.ts)}</td><td>${esc(o.race)} <span class="muted">${esc(o.party)}</span></td><td><span class="tag">${esc(o.strategy || "news")}</span></td>
+      <td><b>${esc(String(o.action).toUpperCase())}</b> ${esc(String(o.side).toUpperCase())}</td><td class="num">${o.filled ?? 0} / ${o.qty}</td>
+      <td class="num">${px(o.avg_price, 4)}</td><td class="hint">${esc(o.reason || "")}</td></tr>`).join("")
+    || `<tr><td colspan="6" class="empty">No news trades yet.</td></tr>`}</tbody>`;
+  $("nb-events").textContent = (s.events || []).map((e) => `${time(e.ts)}  ${e.kind}  ${e.detail}`).join("\n") || "(none)";
+}
+async function refreshNB() {
+  try { renderNB(await (await fetch("/api/nb-state", { cache: "no-store" })).json()); }
+  catch (err) { $("nb-alerts").innerHTML = `<span class="err">Could not load news state: ${esc(err.message)}</span>`; }
+}
+setInterval(() => { if (activeTab === "nb") refreshNB(); }, 10000);
+RERENDER["nb-stories"] = () => nbLast && renderNB(nbLast);
+RERENDER["nb-feed"] = () => nbLast && renderNB(nbLast);
+RERENDER["nb-spikes"] = () => nbLast && renderNB(nbLast);
+
+async function refresh() {
+  try {
+    const res = await fetch("/api/state", { cache: "no-store" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    $("error").textContent = "";
+    render(data);
+  } catch (err) {
+    $("error").textContent = `Could not load state: ${err.message}`;
+  }
+}
+refresh();
+setInterval(refresh, 10000);
+</script>
+</body>
+</html>

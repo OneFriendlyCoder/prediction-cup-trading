@@ -1,0 +1,30 @@
+# Secrets (only the API key and base URL; see .env.example)
+.env
+
+# Runtime data: ledgers, state files, logs, Kalshi mapping, unwind watches (live account data)
+arb_engine/data/
+market_maker/data/
+value_bet/data/
+*.log
+*.sqlite
+*.sqlite-journal
+
+# Kill switches
+arb_engine/KILL
+market_maker/KILL
+value_bet/KILL
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
+news_bet/data/
+news_bet/KILL
