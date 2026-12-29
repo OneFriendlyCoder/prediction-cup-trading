@@ -277,19 +277,3 @@ market_maker/mm/        quoting, sizing, adverse selection, inventory, orders, a
 
 Git-ignored runtime files: `.env`, `*/data/` (ledgers, state JSON, logs, Kalshi mapping, unwind
 watches), `*/KILL`.
-
----
-
-## To-dos
-
-1. ~~**Automate arb squaring off**~~: done. The arb engine auto-unwinds sets whose bids beat holding
-   them to settlement (see 1.1).
-2. **Understand the value bets' position sizing and profit making** (when orders close, how Kelly and
-   the caps interact), and improve it: cancel/reprice resting buys as soon as Kalshi moves, trim toward
-   the Kelly target when the edge shrinks.
-3. **Risk management of value bets**: correlated outcomes (national swing), loss limits, exits on
-   large adverse Kalshi moves, long-shot tail risk (each NO on a long shot risks ~10× its gain).
-4. **Fundamental-volatility strategy**: capture the price impact of news and take directional bets,
-   and account for its effect on the value bets.
-5. *(Optional)* **Second fair-value source for value bets**: the gap between our prices and Kalshi's
-   is often large; blend Kalshi with other sources (e.g. a weighted average) for a more robust fair value.
